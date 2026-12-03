@@ -20,6 +20,7 @@ import {
   RefreshCw,
 } from 'lucide-react';
 import { downloadSubmissionFile, viewSubmissionFile } from '@/lib/utils/download';
+import { criterionLabelForDeadline, maxMarksForDeadline } from '@/lib/data/evaluation-sheet';
 
 type EvaluationScope = 'team' | 'individual';
 
@@ -31,12 +32,10 @@ type StudentScore = {
   comments: string;
 };
 
-// Per-student marks: Review 2 is out of 10, every other review is out of 5.
+// Per-student marks follow the department's BCS506 evaluation sheet columns:
+// Review1 (5), Review 2 (10), Demo Review 3 (15), Research Paper (20).
 function maxMarksForReview(deadline?: { id?: string; title?: string }): number {
-  const title = (deadline?.title || '').toLowerCase();
-  if (deadline?.id === 'dl-review-2') return 10;
-  if (/2nd\s*review|second\s*review|review\s*[-#]?\s*2\b/.test(title)) return 10;
-  return 5;
+  return maxMarksForDeadline(deadline);
 }
 
 function FacultyEvaluationsContent() {
@@ -176,7 +175,8 @@ function FacultyEvaluationsContent() {
           studentUsn: s.studentUsn,
           criteriaScores: [
             {
-              criterion: selectedDeadline?.title || '1st Review Evaluation',
+              // Stored under the department sheet's own column label.
+              criterion: criterionLabelForDeadline(selectedDeadline),
               maxMarks,
               marksObtained: s.marksObtained,
               comments: s.comments,

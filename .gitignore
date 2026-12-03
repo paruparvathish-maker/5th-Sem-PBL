@@ -26,3 +26,6 @@ __pycache__/
 .vercel-git-watch.log
 backups/
 .vercel.bak-oldaccount/
+
+# Generated marks downloads (local exports)
+exports/
