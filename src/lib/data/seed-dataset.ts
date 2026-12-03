@@ -199,8 +199,8 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     teamNumber: 'A15',
     section: 'A',
     guideName: 'Mrs. Bhavya V',
-    projectTitle: "To Be Decided (TBD)",
-    projectDescription: "Project topic and description to be finalized by team members and assigned guide.",
+    projectTitle: "Water Dispenser System",
+    projectDescription: "5th Semester PBL Project: Water Dispenser System",
     students: [
       { usn: '1DT24CS005', name: 'Abhilaksh' },
       { usn: '1DT25CS402', name: 'Akanksha B' },
@@ -528,6 +528,7 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
       { usn: '1DT24CS122', name: 'Keerthi Devadiga' },
       { usn: '1DT24CS129', name: 'Kushi JR' },
       { usn: '1DT24CS140', name: 'Manavi HA' },
+      { usn: '1DT24CS124', name: 'Kesanapalli bhavyasree' },
     ]
   },
   {
@@ -630,7 +631,6 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
       { usn: '1DT25CS428', name: 'Jayashree S N' },
       { usn: '1DT25CS429', name: 'Kadambari J' },
       { usn: '1DT25CS432', name: 'Madhushree' },
-      { usn: '1DT24CS124', name: 'Kesanapalli bhavyasree' },
     ]
   },
   {
@@ -975,8 +975,8 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     teamNumber: 'E6',
     section: 'E',
     guideName: 'Mr. Parvathisha P',
-    projectTitle: "ClinicFlow: Unified Patient Journey Platform with AI Triage & AR Doctor Assistant",
-    projectDescription: "5th Semester PBL Project: ClinicFlow: Unified Patient Journey Platform with AI Triage & AR Doctor Assistant",
+    projectTitle: "AI-Based Cognitive Gaming and Memory Assistance Platform for Elderly Dementia Patients",
+    projectDescription: "5th Semester PBL Project: AI-Based Cognitive Gaming and Memory Assistance Platform for Elderly Dementia Patients",
     students: [
       { usn: '1DT24CS279', name: 'Sneha v' },
       { usn: '1DT24CS285', name: 'Spoorti B Patil' },
@@ -1261,8 +1261,8 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     teamNumber: 'F11',
     section: 'F',
     guideName: 'Dr. Nagaraj Lutimath',
-    projectTitle: "TailorTwin: AI-powered virtual fitting and pattern generation for local tailors",
-    projectDescription: "5th Semester PBL Project: TailorTwin: AI-powered virtual fitting and pattern generation for local tailors",
+    projectTitle: "TailorTwin: AI-Powered Virtual Fitting and Pattern Generation for Local Tailors",
+    projectDescription: "5th Semester PBL Project: TailorTwin: AI-Powered Virtual Fitting and Pattern Generation for Local Tailors",
     students: [
       { usn: '1DT24CS309', name: 'Vaidehi N Kulkarni' },
       { usn: '1DT24CS310', name: 'Vaishnavi YashoKirthi S' },

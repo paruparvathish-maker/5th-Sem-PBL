@@ -6192,8 +6192,8 @@
       "teamNumber": "A15",
       "section": "A",
       "semester": 5,
-      "projectTitle": "To Be Decided (TBD)",
-      "projectDescription": "Project topic and description to be finalized by team members and assigned guide.",
+      "projectTitle": "Water Dispenser System",
+      "projectDescription": "5th Semester PBL Project: Water Dispenser System",
       "guideId": "fac-15",
       "guideName": "Mrs. Bhavya V",
       "guideEmail": "bhavya-cse@dsatm.edu.in",
@@ -7689,6 +7689,17 @@
           "isFirstLogin": true,
           "createdAt": "2026-11-11T03:48:26.605Z",
           "phone": "9845042022"
+        },
+        {
+          "id": "stud-1DT24CS124",
+          "email": "1dt24cs124@dsatm.edu.in",
+          "name": "Kesanapalli bhavyasree",
+          "usn": "1DT24CS124",
+          "role": "student",
+          "section": "C",
+          "isFirstLogin": true,
+          "createdAt": "2026-11-11T03:48:26.611Z",
+          "phone": "9845042080"
         }
       ],
       "createdAt": "2026-11-10T14:58:26.263Z",
@@ -8155,17 +8166,6 @@
           "isFirstLogin": true,
           "createdAt": "2026-11-11T03:48:26.611Z",
           "phone": "9845010017"
-        },
-        {
-          "id": "stud-1DT24CS124",
-          "email": "1dt24cs124@dsatm.edu.in",
-          "name": "Kesanapalli bhavyasree",
-          "usn": "1DT24CS124",
-          "role": "student",
-          "section": "C",
-          "isFirstLogin": true,
-          "createdAt": "2026-11-11T03:48:26.611Z",
-          "phone": "9845042080"
         }
       ],
       "createdAt": "2026-11-10T14:58:26.266Z",
@@ -9720,8 +9720,8 @@
       "teamNumber": "E6",
       "section": "E",
       "semester": 5,
-      "projectTitle": "ClinicFlow: Unified Patient Journey Platform with AI Triage & AR Doctor Assistant",
-      "projectDescription": "5th Semester PBL Project: ClinicFlow: Unified Patient Journey Platform with AI Triage & AR Doctor Assistant",
+      "projectTitle": "AI-Based Cognitive Gaming and Memory Assistance Platform for Elderly Dementia Patients",
+      "projectDescription": "5th Semester PBL Project: AI-Based Cognitive Gaming and Memory Assistance Platform for Elderly Dementia Patients",
       "guideId": "fac-23",
       "guideName": "Mr. Parvathisha P",
       "guideEmail": "parvathisha-cse@dsatm.edu.in",
@@ -11042,8 +11042,8 @@
       "teamNumber": "F11",
       "section": "F",
       "semester": 5,
-      "projectTitle": "TailorTwin: AI-powered virtual fitting and pattern generation for local tailors",
-      "projectDescription": "5th Semester PBL Project: TailorTwin: AI-powered virtual fitting and pattern generation for local tailors",
+      "projectTitle": "TailorTwin: AI-Powered Virtual Fitting and Pattern Generation for Local Tailors",
+      "projectDescription": "5th Semester PBL Project: TailorTwin: AI-Powered Virtual Fitting and Pattern Generation for Local Tailors",
       "guideId": "fac-43",
       "guideName": "Dr. Nagaraj Lutimath",
       "guideEmail": "Nagarajml-cse@dsatm.edu.in",
