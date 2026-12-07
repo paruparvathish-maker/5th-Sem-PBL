@@ -300,47 +300,78 @@ function FacultyEvaluationsContent() {
             {/* ── INDIVIDUAL STUDENT ── */}
             <div className="p-6 space-y-4">
                 {(() => {
-                  const teamSub = store.getSubmissionsForTeam(selectedTeamId).find(s => 
-                    s.deadlineId === selectedDeadlineId || 
-                    (selectedDeadlineId === 'dl-review-1' && s.deadlineTitle?.toLowerCase().includes('1st review'))
+                  // The 2nd Review Evaluation has no separate upload milestone: it is graded
+                  // on the report the group submitted for the 1st Review.
+                  const isReviewTwo =
+                    selectedDeadlineId === 'dl-review-2' ||
+                    /2nd review|second review/i.test(selectedDeadline?.title || '');
+
+                  const teamSubs = store.getSubmissionsForTeam(selectedTeamId);
+                  const isReviewOneSubmission = (s: { deadlineId?: string; deadlineTitle?: string }) =>
+                    s.deadlineId === 'dl-review-1' ||
+                    /1st review|first review/i.test(s.deadlineTitle || '');
+
+                  const ownSub = teamSubs.find(s =>
+                    s.deadlineId === selectedDeadlineId ||
+                    (selectedDeadlineId === 'dl-review-1' && isReviewOneSubmission(s))
                   );
+                  const teamSub = ownSub || (isReviewTwo ? teamSubs.find(isReviewOneSubmission) : undefined);
 
-                  return teamSub ? (
-                    <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2.5 bg-white rounded-xl border border-emerald-200 text-emerald-600 shrink-0">
-                          <FileText className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-sm font-extrabold text-slate-900">{teamSub.fileName}</p>
-                            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                              Locked Submission
-                            </span>
+                  if (teamSub) {
+                    const basedOnReviewOne = !ownSub;
+                    return (
+                      <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2.5 bg-white rounded-xl border border-emerald-200 text-emerald-600 shrink-0">
+                            <FileText className="w-5 h-5" />
                           </div>
-                          <p className="text-xs text-slate-500 mt-0.5">
-                            Submitted by <strong>{teamSub.studentName}</strong> on {new Date(teamSub.submissionTime).toLocaleDateString()}
-                          </p>
+                          <div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="text-sm font-extrabold text-slate-900">{teamSub.fileName}</p>
+                              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                Locked Submission
+                              </span>
+                              {basedOnReviewOne && (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">
+                                  1st Review Report — basis for this evaluation
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Submitted by <strong>{teamSub.studentName}</strong> on {new Date(teamSub.submissionTime).toLocaleDateString()}
+                            </p>
+                            {basedOnReviewOne && (
+                              <p className="text-xs text-slate-500 mt-1">
+                                2nd Review Evaluation marks are awarded on this submitted 1st Review report.
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </div>
 
-                      <button
-                        type="button"
-                        onClick={() => viewSubmissionFile(teamSub)}
-                        className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer"
-                        title="Open report document in new tab"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>View Document</span>
-                      </button>
-                    </div>
-                  ) : (
+                        <button
+                          type="button"
+                          onClick={() => viewSubmissionFile(teamSub)}
+                          className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-sm flex items-center justify-center gap-1.5 transition shrink-0 cursor-pointer"
+                          title="Open report document in new tab"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>View Document</span>
+                        </button>
+                      </div>
+                    );
+                  }
+
+                  return (
                     <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 flex items-center gap-3">
                       <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
                       <div>
-                        <p className="text-sm font-bold text-amber-900">{selectedDeadline?.title || 'Review'} Deliverable</p>
+                        <p className="text-sm font-bold text-amber-900">
+                          {isReviewTwo ? '1st Review Report' : `${selectedDeadline?.title || 'Review'} Deliverable`}
+                        </p>
                         <p className="text-xs text-amber-700 mt-0.5">
-                          Group {selectedTeam?.teamNumber} has not uploaded their report document for this review yet.
+                          {isReviewTwo
+                            ? `Group ${selectedTeam?.teamNumber} has not uploaded their 1st Review report yet. The 2nd Review Evaluation is graded on that report, so you can still enter and publish marks.`
+                            : `Group ${selectedTeam?.teamNumber} has not uploaded their report document for this review yet.`}
                         </p>
                       </div>
                     </div>
