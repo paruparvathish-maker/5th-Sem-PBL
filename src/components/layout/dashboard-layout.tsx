@@ -85,6 +85,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     { label: 'Deadline Config', href: '/admin/deadlines', icon: Calendar },
     { label: 'Excel Import Module', href: '/admin/import', icon: FileSpreadsheet },
     { label: 'Audit Trail Logs', href: '/admin/audit-logs', icon: History },
+    { label: 'AI Project Copilot', href: '/faculty/ai-copilot', icon: Bot },
   ];
 
   return (

@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Role Based Access Guard
       if (pathname.startsWith('/student') && user.role !== 'student') {
         router.push(user.role === 'faculty' ? '/faculty/dashboard' : '/admin/dashboard');
-      } else if (pathname.startsWith('/faculty') && user.role !== 'faculty') {
+      } else if (pathname.startsWith('/faculty') && user.role !== 'faculty' && !(user.role === 'admin' && pathname.startsWith('/faculty/ai-copilot'))) {
         router.push(user.role === 'student' ? '/student/dashboard' : '/admin/dashboard');
       } else if (pathname.startsWith('/admin') && user.role !== 'admin') {
         router.push(user.role === 'student' ? '/student/dashboard' : '/faculty/dashboard');

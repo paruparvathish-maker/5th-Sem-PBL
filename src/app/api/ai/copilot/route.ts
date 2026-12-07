@@ -4,10 +4,14 @@ import { GeminiError, geminiModel, generateWithGemini, isGeminiConfigured } from
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// A full report review can take 12-20 seconds on the Gemini side, so the
+// function needs more than the default budget.
+export const maxDuration = 60;
 
 // The Gemini key is a paid shared resource, so the route is throttled per client.
-const RATE_LIMIT_WINDOW_MS = 5 * 60 * 1000;
-const RATE_LIMIT_MAX_REQUESTS = 20;
+// The budget is generous because a whole class often shares one campus IP.
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+const RATE_LIMIT_MAX_REQUESTS = 40;
 const requestLog = new Map<string, number[]>();
 
 function isRateLimited(key: string): boolean {
@@ -55,8 +59,11 @@ export async function POST(req: NextRequest) {
 
   if (isRateLimited(clientKey(req))) {
     return NextResponse.json(
-      { error: 'Too many AI requests from this device. Please wait a few minutes and try again.' },
-      { status: 429 }
+      {
+        error:
+          'Too many AI requests from this connection. Please wait a few minutes and try again.'
+      },
+      { status: 429, headers: { 'retry-after': '300' } }
     );
   }
 
@@ -114,7 +121,7 @@ export async function POST(req: NextRequest) {
       systemInstruction: COPILOT_SYSTEM_INSTRUCTION,
       contents: [...history, { role: 'user', text: prompt }],
       temperature: mode.id === 'paper-language' || mode.id === 'dev-code' ? 0.35 : 0.65,
-      maxOutputTokens: 2048
+      maxOutputTokens: 4096
     });
 
     return NextResponse.json(

@@ -5,7 +5,7 @@
 const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 // Google retires models for new keys and occasionally reports a model as
 // oversubscribed, so the client walks this list when the primary is unusable.
-const FALLBACK_MODELS = ['gemini-flash-lite-latest', 'gemini-3.6-flash'];
+const FALLBACK_MODELS = ['gemini-3.6-flash', 'gemini-flash-lite-latest'];
 const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models';
 
 export interface GeminiContent {
@@ -57,14 +57,21 @@ export async function generateWithGemini(options: {
   let lastError: GeminiError | null = null;
 
   for (const model of modelChain()) {
-    try {
-      return await requestModel(model, apiKey, options);
-    } catch (error) {
-      const geminiError = error instanceof GeminiError ? error : new GeminiError('Could not reach Google Gemini.');
-      lastError = geminiError;
-      // Only a retired model or a temporary capacity problem justifies a retry
-      // on another model; auth errors, timeouts and blocking do not.
-      if (![404, 429, 500, 503].includes(geminiError.status)) throw geminiError;
+    // Google answers 503 "this model is currently experiencing high demand" for a
+    // single model while the others keep serving, so each model gets a short
+    // retry before the client moves down the chain.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      try {
+        return await requestModel(model, apiKey, options);
+      } catch (error) {
+        const geminiError = error instanceof GeminiError ? error : new GeminiError('Could not reach Google Gemini.');
+        lastError = geminiError;
+        // Only a retired model or a temporary capacity problem justifies a retry;
+        // auth errors, timeouts and blocking do not.
+        if (![404, 429, 500, 503].includes(geminiError.status)) throw geminiError;
+        if (geminiError.status === 404 || attempt === 1) break;
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
     }
   }
 
@@ -101,7 +108,7 @@ async function requestModel(
         })),
         generationConfig: {
           temperature: options.temperature ?? 0.6,
-          maxOutputTokens: options.maxOutputTokens ?? 2048
+          maxOutputTokens: options.maxOutputTokens ?? 4096
         }
       }),
       signal: controller.signal,
