@@ -137,26 +137,40 @@ export function ProfileModal({ isOpen, onClose, initialTab = 'profile' }: Profil
     setAiLoading(true);
 
     try {
-      const res = await fetch('/api/ai/rag', {
+      const contextTeam = studentTeam || (facultyTeams.length > 0 ? facultyTeams[0] : null);
+      const history = aiConversation
+        .slice(-8)
+        .map((turn) => ({
+          role: turn.sender === 'user' ? ('user' as const) : ('model' as const),
+          text: turn.text
+        }));
+
+      const res = await fetch('/api/ai/copilot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          question: q,
-          mode: 'ideation',
-          teamId: studentTeam?.id || undefined,
-          studentId: user.id
+          mode: 'chat',
+          audience: user.role === 'faculty' ? 'faculty' : 'student',
+          content: q,
+          history,
+          teamLabel: contextTeam ? `Section ${contextTeam.section} • Group ${contextTeam.teamNumber}` : undefined,
+          projectTitle: contextTeam?.projectTitle,
+          guideName: contextTeam?.guideName
         })
       });
 
-      const data = await res.json();
-      const reply = data.answer || 'I could not process this request right now. Please try asking again.';
+      const data = await res.json().catch(() => ({}));
+      const reply =
+        data.answer ||
+        data.error ||
+        'I could not process this request right now. Please try asking again.';
       setAiConversation([...newConvo, { sender: 'ai' as const, text: reply }]);
     } catch {
       setAiConversation([
         ...newConvo,
         {
           sender: 'ai' as const,
-          text: 'AI Assistant recommendation:\nEnsure your project architecture includes clear hardware interfacing, edge inference latency budgets, and rigorous evaluation benchmarks under varying real-world conditions.'
+          text: 'I could not reach the AI service. Please check your connection and try again.'
         }
       ]);
     } finally {

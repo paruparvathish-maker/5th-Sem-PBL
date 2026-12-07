@@ -64,13 +64,14 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     { label: 'Deadlines', href: '/student/deadlines', icon: Calendar },
     { label: 'Submissions', href: '/student/submissions', icon: UploadCloud },
     { label: 'My Marks', href: '/student/marks', icon: Award },
-    { label: 'AI Project Assistant', href: '/student/ai-assistant', icon: Bot },
+    { label: 'AI Project Copilot', href: '/student/ai-assistant', icon: Bot },
   ] : user.role === 'faculty' ? [
     { label: 'Dashboard', href: '/faculty/dashboard', icon: LayoutDashboard },
     { label: 'Assigned Teams', href: '/faculty/teams', icon: Users },
     { label: 'Submissions & Docs', href: '/faculty/documents', icon: UploadCloud },
     { label: 'Evaluations & Grading', href: '/faculty/evaluations', icon: Award },
     { label: 'Guide Meetings', href: '/faculty/meetings', icon: Calendar },
+    { label: 'AI Project Copilot', href: '/faculty/ai-copilot', icon: Bot },
   ] : isExec ? [
     // Executive Leadership (HOD, Principal, Industry Expert) - Read-only view for 4th Sem papers & 5th Sem projects only
     { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
