@@ -315,10 +315,7 @@ class PBLStore {
               createdAt: new Date().toISOString()
             });
           }
-          const milestonesBefore = this.deadlines.length;
-          this.deadlines = withRequiredMilestones(this.deadlines);
-          const guideMeetingsAdded = this.ensureFinalGuideMeetings();
-          const scheduleAdded = this.deadlines.length !== milestonesBefore || guideMeetingsAdded > 0;
+          this.applyClosingMilestones();
           this.submissions = (parsed.submissions || []).filter((s: any) =>
             s.deadlineId !== 'dl-guide-meeting' &&
             s.deadlineId !== 'dl-project-stmt' &&
@@ -361,7 +358,6 @@ class PBLStore {
             }
           });
 
-          if (scheduleAdded) this.save();
           this.initialized = true;
 
           // Local submissions missing on the server are pushed by syncFromSupabase's
@@ -419,8 +415,7 @@ class PBLStore {
 
             // The milestones of the closing Phase I weeks must exist on the server
             // too, so the reminder campaign and the deadlines API see them.
-            this.deadlines = withRequiredMilestones(this.deadlines);
-            this.ensureFinalGuideMeetings();
+            this.applyClosingMilestones();
             this.initialized = true;
             return;
           }
@@ -642,8 +637,7 @@ class PBLStore {
       createdAt: new Date().toISOString()
     });
 
-    this.deadlines = withRequiredMilestones(this.deadlines);
-    this.ensureFinalGuideMeetings();
+    this.applyClosingMilestones();
 
     // Initial audit log
     this.auditLogs.push({
@@ -991,12 +985,7 @@ class PBLStore {
           });
         }
 
-        const milestonesBeforeSync = this.deadlines.length;
-        this.deadlines = withRequiredMilestones(this.deadlines);
-        const guideMeetingsAddedOnSync = this.ensureFinalGuideMeetings();
-        if (this.deadlines.length !== milestonesBeforeSync || guideMeetingsAddedOnSync > 0) {
-          this.save();
-        }
+        this.applyClosingMilestones();
 
         // A deadline that was deliberately cleared must stay empty on this device
         // too, so students submit their reports afresh instead of inheriting a
@@ -2079,8 +2068,8 @@ class PBLStore {
    * 2026, so every guide and every student has the session on their calendar.
    * Idempotent: a group that already has the meeting is left untouched.
    */
-  private ensureFinalGuideMeetings(): number {
-    let added = 0;
+  private ensureFinalGuideMeetings(): GuideMeeting[] {
+    const added: GuideMeeting[] = [];
     this.teams
       .filter((team) => (team.semester || 5) === 5 && Boolean(team.id))
       .forEach((team, index) => {
@@ -2091,10 +2080,31 @@ class PBLStore {
             (meeting.teamId === team.id && meeting.title === GUIDE_MEETING_TITLE)
         );
         if (exists) return;
-        this.guideMeetings.push(buildFinalGuideMeeting(team, index));
-        added += 1;
+        const meeting = buildFinalGuideMeeting(team, index);
+        this.guideMeetings.push(meeting);
+        added.push(meeting);
       });
     return added;
+  }
+
+  /**
+   * Creates the closing Phase I milestones and uploads only the records that
+   * are new. A whole-store upload here would push a stale cached copy of the
+   * profiles and teams over the newer records other devices already saved.
+   */
+  private applyClosingMilestones(): void {
+    const knownDeadlineIds = new Set(this.deadlines.map((deadline) => deadline.id));
+    this.deadlines = withRequiredMilestones(this.deadlines);
+    const addedDeadlines = this.deadlines.filter((deadline) => !knownDeadlineIds.has(deadline.id));
+    const addedMeetings = this.ensureFinalGuideMeetings();
+
+    if (addedDeadlines.length === 0 && addedMeetings.length === 0) return;
+
+    this.save(true);
+    if (typeof window !== 'undefined') {
+      this.syncTargeted('deadlines', addedDeadlines);
+      this.syncTargeted('guideMeetings', addedMeetings);
+    }
   }
 
   public getMeetingsForTeam(teamId: string): GuideMeeting[] {
@@ -2137,7 +2147,7 @@ class PBLStore {
    * payload is safe and avoids a whole-store upload.
    */
   public async syncTargeted(
-    kind: 'notifications' | 'teams' | 'evaluations' | 'submissions' | 'deadlines',
+    kind: 'notifications' | 'teams' | 'evaluations' | 'submissions' | 'deadlines' | 'guideMeetings',
     items: any[]
   ) {
     if (typeof window === 'undefined' || !Array.isArray(items) || items.length === 0) return;
