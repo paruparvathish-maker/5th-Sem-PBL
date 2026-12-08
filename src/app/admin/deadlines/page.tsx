@@ -190,6 +190,47 @@ export default function AdminDeadlinesPage() {
     }
   };
 
+  const handleSendSubmissionReminders = async (deadlineIds?: string[]) => {
+    const scopeLabel = deadlineIds?.length
+      ? deadlines
+          .filter((d) => deadlineIds.includes(d.id))
+          .map((d) => d.title)
+          .join(', ')
+      : 'every pending submission milestone';
+    const confirmed = window.confirm(
+      `Email submission reminders to all registered students whose group has not submitted yet?\n\n` +
+        `Scope: ${scopeLabel}\n\n` +
+        'Each student receives one professional reminder listing the submissions still owed by their group, with the deadline and the individual marks for each milestone.'
+    );
+    if (!confirmed) return;
+
+    const key = deadlineIds?.length ? deadlineIds.join(',') : 'ALL';
+    setNotifyingDeadlineId(key);
+    try {
+      const resp = await fetch('/api/notifications/submission-reminders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id, role: user.role, deadlineIds })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        setMessage(data.error || 'Reminder dispatch failed.');
+        return;
+      }
+      setMessage(
+        `Submission reminders sent: ${data.studentsNotified} student(s) emailed across ${data.pendingTeams} group(s).` +
+          (data.studentsSkippedNoAccount
+            ? ` ${data.studentsSkippedNoAccount} student(s) have no activated portal account yet.`
+            : '') +
+          (data.failures ? ` ${data.failures} email(s) failed to send.` : '')
+      );
+    } catch (err: any) {
+      setMessage(err?.message || 'Reminder dispatch failed.');
+    } finally {
+      setNotifyingDeadlineId(null);
+    }
+  };
+
   const handleReopenSubmission = (e: React.FormEvent) => {
     e.preventDefault();
     const teamObj = teams.find(t => t.id === reopenTeamId);
@@ -289,6 +330,15 @@ export default function AdminDeadlinesPage() {
               title="Refresh and sync"
             >
               <RefreshCw className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => handleSendSubmissionReminders()}
+              disabled={notifyingDeadlineId === 'ALL'}
+              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-lg shadow-amber-500/30 flex items-center space-x-2 disabled:opacity-60"
+              title="Email every student group a reminder listing the submissions they still owe"
+            >
+              <Mail className="h-4 w-4" />
+              <span>{notifyingDeadlineId === 'ALL' ? 'Sending...' : 'Email All Students'}</span>
             </button>
             <button
               onClick={() => setShowCreateModal(true)}
@@ -402,7 +452,11 @@ export default function AdminDeadlinesPage() {
                       {/* Email Reminder Button */}
                       {d.deadlineType !== 'meeting' && (
                         <button
-                          onClick={() => handleSendReviewNotifications(d)}
+                          onClick={() =>
+                            d.deadlineType === 'submission'
+                              ? handleSendSubmissionReminders([d.id])
+                              : handleSendReviewNotifications(d)
+                          }
                           disabled={notifyingDeadlineId === d.id}
                           className="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1.5 transition border border-indigo-200 disabled:opacity-60"
                           title="Email submission reminders to students and evaluation notices to faculty guides"

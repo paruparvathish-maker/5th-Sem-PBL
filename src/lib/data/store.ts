@@ -3,6 +3,12 @@ import {
 } from '../types/pbl';
 import { RAW_PDF_SEED, getGuideEmail, getGuidePhone, normalizeName } from './seed-dataset';
 import { RAW_4TH_SEM_SEED } from './seed-dataset-4th';
+import {
+  withRequiredMilestones,
+  buildFinalGuideMeeting,
+  finalGuideMeetingId,
+  GUIDE_MEETING_TITLE,
+} from './milestones';
 import { saveFileToIdb } from '../utils/idb-storage';
 import { getIndustryExpertForTeam } from '../auth/roles';
 import { saveCloudSubmission, stripInlineTeamProof, submissionFileUrl } from './cloud-sync';
@@ -275,7 +281,6 @@ class PBLStore {
           });
           this.deadlines = (parsed.deadlines || []).filter((d: any) =>
             d.id !== 'dl-guide-meeting' &&
-            !d.title.toLowerCase().includes('guide meeting') &&
             d.id !== 'dl-project-stmt' &&
             !d.title.toLowerCase().includes('problem statement')
           );
@@ -310,6 +315,10 @@ class PBLStore {
               createdAt: new Date().toISOString()
             });
           }
+          const milestonesBefore = this.deadlines.length;
+          this.deadlines = withRequiredMilestones(this.deadlines);
+          const guideMeetingsAdded = this.ensureFinalGuideMeetings();
+          const scheduleAdded = this.deadlines.length !== milestonesBefore || guideMeetingsAdded > 0;
           this.submissions = (parsed.submissions || []).filter((s: any) =>
             s.deadlineId !== 'dl-guide-meeting' &&
             s.deadlineId !== 'dl-project-stmt' &&
@@ -352,6 +361,7 @@ class PBLStore {
             }
           });
 
+          if (scheduleAdded) this.save();
           this.initialized = true;
 
           // Local submissions missing on the server are pushed by syncFromSupabase's
@@ -627,6 +637,9 @@ class PBLStore {
       createdBy: adminUser.id,
       createdAt: new Date().toISOString()
     });
+
+    this.deadlines = withRequiredMilestones(this.deadlines);
+    this.ensureFinalGuideMeetings();
 
     // Initial audit log
     this.auditLogs.push({
@@ -908,7 +921,6 @@ class PBLStore {
         if (data.deadlines && Array.isArray(data.deadlines) && data.deadlines.length > 0) {
           const filteredIncoming = data.deadlines.filter((d: any) =>
             d.id !== 'dl-guide-meeting' &&
-            !d.title?.toLowerCase().includes('guide meeting') &&
             d.id !== 'dl-project-stmt' &&
             !d.title?.toLowerCase().includes('problem statement')
           );
@@ -973,6 +985,13 @@ class PBLStore {
               }
             }
           });
+        }
+
+        const milestonesBeforeSync = this.deadlines.length;
+        this.deadlines = withRequiredMilestones(this.deadlines);
+        const guideMeetingsAddedOnSync = this.ensureFinalGuideMeetings();
+        if (this.deadlines.length !== milestonesBeforeSync || guideMeetingsAddedOnSync > 0) {
+          this.save();
         }
 
         // A deadline that was deliberately cleared must stay empty on this device
@@ -1770,8 +1789,7 @@ class PBLStore {
     const valid = this.deadlines.filter(d =>
       d.id !== 'dl-project-stmt' &&
       d.id !== 'dl-guide-meeting' &&
-      !d.title.toLowerCase().includes('problem statement') &&
-      !d.title.toLowerCase().includes('guide meeting')
+      !d.title.toLowerCase().includes('problem statement')
     );
     if (!section) return valid;
     return valid.filter(d =>
@@ -2051,6 +2069,29 @@ class PBLStore {
 
   // --- Guide Meetings ---
   public getAllMeetings(): GuideMeeting[] { return this.guideMeetings; }
+
+  /**
+   * One guide meeting per 5th semester project group, spread over 8–11 December
+   * 2026, so every guide and every student has the session on their calendar.
+   * Idempotent: a group that already has the meeting is left untouched.
+   */
+  private ensureFinalGuideMeetings(): number {
+    let added = 0;
+    this.teams
+      .filter((team) => (team.semester || 5) === 5 && Boolean(team.id))
+      .forEach((team, index) => {
+        const id = finalGuideMeetingId(team.id);
+        const exists = this.guideMeetings.some(
+          (meeting) =>
+            meeting.id === id ||
+            (meeting.teamId === team.id && meeting.title === GUIDE_MEETING_TITLE)
+        );
+        if (exists) return;
+        this.guideMeetings.push(buildFinalGuideMeeting(team, index));
+        added += 1;
+      });
+    return added;
+  }
 
   public getMeetingsForTeam(teamId: string): GuideMeeting[] {
     return this.guideMeetings.filter(m => m.teamId === teamId);

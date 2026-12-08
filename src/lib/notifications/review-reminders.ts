@@ -44,7 +44,7 @@ export function resolveReviewDeadline(deadlineId?: string, titleHint?: string): 
  * so they are excluded until the student actually signs up (which writes a
  * passwordUpdatedAt through the registration flow).
  */
-async function loadRegisteredAccounts(): Promise<Map<string, { email: string; name: string }>> {
+export async function loadRegisteredAccounts(): Promise<Map<string, { email: string; name: string }>> {
   const registered = new Map<string, { email: string; name: string }>();
   const put = (key: string | undefined, email: string | undefined, name?: string) => {
     if (!key || !email || !email.includes('@')) return;
@@ -73,7 +73,7 @@ async function loadRegisteredAccounts(): Promise<Map<string, { email: string; na
   return registered;
 }
 
-function isRegisteredStudent(
+export function isRegisteredStudent(
   registered: Map<string, { email: string; name: string }>,
   member: { id?: string; usn?: string; email?: string; name?: string }
 ) {
@@ -82,7 +82,7 @@ function isRegisteredStudent(
   return byUsn || byEmail;
 }
 
-function teamHasSubmission(team: Team, submissions: Submission[]): boolean {
+export function teamHasSubmission(team: Team, submissions: Submission[]): boolean {
   const stripPrefix = (value: string) => (value || '').toUpperCase().replace(/^[A-Z]/, '');
   return submissions.some((s) => {
     if (!s) return false;
@@ -141,7 +141,7 @@ export async function buildReviewPreview(deadlineId?: string, titleHint?: string
   return { review, pendingTeams, submittedTeams };
 }
 
-function formatDueDate(deadline: Deadline): string {
+export function formatDueDate(deadline: Deadline): string {
   const due = new Date(deadline.dueDate);
   if (Number.isNaN(due.getTime())) return 'as per the portal schedule';
   return due.toLocaleString('en-IN', {
@@ -155,7 +155,7 @@ function formatDueDate(deadline: Deadline): string {
 }
 
 /** Runs sends with a small concurrency so a full cohort finishes inside one function call. */
-async function runInBatches<T>(tasks: (() => Promise<T>)[], size = 6): Promise<T[]> {
+export async function runInBatches<T>(tasks: (() => Promise<T>)[], size = 6): Promise<T[]> {
   const results: T[] = [];
   for (let i = 0; i < tasks.length; i += size) {
     results.push(...(await Promise.all(tasks.slice(i, i + size).map((task) => task()))));
