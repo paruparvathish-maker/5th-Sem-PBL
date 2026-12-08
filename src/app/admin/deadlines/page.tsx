@@ -207,22 +207,44 @@ export default function AdminDeadlinesPage() {
     const key = deadlineIds?.length ? deadlineIds.join(',') : 'ALL';
     setNotifyingDeadlineId(key);
     try {
-      const resp = await fetch('/api/notifications/submission-reminders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user.id, role: user.role, deadlineIds })
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        setMessage(data.error || 'Reminder dispatch failed.');
+      // A full cohort is sent one section at a time, so every function call
+      // finishes well inside the serverless time limit.
+      const sections = deadlineIds?.length ? [''] : ['A', 'B', 'C', 'D', 'E', 'F'];
+      let studentsNotified = 0;
+      let pendingTeams = 0;
+      let skipped = 0;
+      let failures = 0;
+      const errors: string[] = [];
+
+      for (const section of sections) {
+        if (sections.length > 1) {
+          setMessage(`Sending submission reminders${section ? ` — Section ${section}` : ''}...`);
+        }
+        const resp = await fetch('/api/notifications/submission-reminders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: user.id, role: user.role, deadlineIds, section })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          errors.push(data.error || `Section ${section || 'all'} failed.`);
+          continue;
+        }
+        studentsNotified += data.studentsNotified || 0;
+        pendingTeams += data.pendingTeams || 0;
+        skipped += data.studentsSkippedNoAccount || 0;
+        failures += data.failures || 0;
+      }
+
+      if (errors.length > 0 && studentsNotified === 0) {
+        setMessage(errors[0]);
         return;
       }
       setMessage(
-        `Submission reminders sent: ${data.studentsNotified} student(s) emailed across ${data.pendingTeams} group(s).` +
-          (data.studentsSkippedNoAccount
-            ? ` ${data.studentsSkippedNoAccount} student(s) have no activated portal account yet.`
-            : '') +
-          (data.failures ? ` ${data.failures} email(s) failed to send.` : '')
+        `Submission reminders sent: ${studentsNotified} student(s) emailed across ${pendingTeams} group(s).` +
+          (skipped ? ` ${skipped} student(s) have no activated portal account yet.` : '') +
+          (failures ? ` ${failures} email(s) failed to send.` : '') +
+          (errors.length ? ` ${errors.length} section(s) reported an error: ${errors[0]}` : '')
       );
     } catch (err: any) {
       setMessage(err?.message || 'Reminder dispatch failed.');

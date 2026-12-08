@@ -67,9 +67,10 @@ function hasMilestoneSubmission(team: Team, milestone: PendingMilestone, submiss
 
 export async function notifyPendingSubmissions(
   origin: string,
-  options: { deadlineIds?: string[]; dryRun?: boolean } = {}
+  options: { deadlineIds?: string[]; section?: string; dryRun?: boolean } = {}
 ): Promise<SubmissionReminderResult> {
   const dryRun = options.dryRun === true;
+  const sectionFilter = (options.section || '').trim().toUpperCase();
   const milestones = pendingSubmissionMilestones(options.deadlineIds);
   const milestoneSummary = milestones.map((milestone) => ({
     id: milestone.id,
@@ -105,6 +106,7 @@ export async function notifyPendingSubmissions(
   store
     .getAllTeams()
     .filter((team) => (team.semester || 5) === 5)
+    .filter((team) => !sectionFilter || (team.section || '').toUpperCase() === sectionFilter)
     .forEach((team) => {
       const pending = milestones.filter((milestone) => !hasMilestoneSubmission(team, milestone, allSubs));
       if (pending.length === 0) return;
