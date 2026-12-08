@@ -40,7 +40,7 @@ function getSmtpConfig() {
  * answers rapid re-authentications with `454-4.7.0 Too many login attempts`, so
  * a campaign of a few dozen notifications could not be delivered otherwise.
  */
-let pooledTransporter: nodemailer.Transporter | null = null;
+let pooledTransporter: ReturnType<typeof nodemailer.createTransport> | null = null;
 let pooledTransporterUser = '';
 
 function createTransporter() {
@@ -62,7 +62,6 @@ function createTransporter() {
     pool: true,
     maxConnections: 2,
     maxMessages: 25,
-    idle: 5000,
     tls: {
       rejectUnauthorized: false
     },
