@@ -2112,7 +2112,24 @@ class PBLStore {
   }
 
   public getMeetingsForFaculty(facultyId: string): GuideMeeting[] {
-    return this.guideMeetings.filter(m => m.facultyId === facultyId);
+    const key = (facultyId || '').trim().toLowerCase();
+    if (!key) return [];
+    // Different pages identify a guide by id, email or name, and a meeting may
+    // have been stored with any of them, so every form has to resolve here.
+    const profile = this.profiles.find(
+      (p) =>
+        p.id === facultyId ||
+        (p.email || '').toLowerCase() === key ||
+        (p.name || '').toLowerCase() === key
+    );
+    const keys = new Set(
+      [key, (profile?.id || '').toLowerCase(), (profile?.email || '').toLowerCase()].filter(Boolean)
+    );
+    const name = profile?.name;
+    return this.guideMeetings.filter((meeting) => {
+      if (keys.has((meeting.facultyId || '').toLowerCase())) return true;
+      return Boolean(name && meeting.facultyName === name);
+    });
   }
 
   public createMeeting(meetingData: Omit<GuideMeeting, 'id' | 'createdAt'>): GuideMeeting {
