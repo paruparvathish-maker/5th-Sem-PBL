@@ -19,9 +19,10 @@ export default function StudentSubmissionsPage() {
   const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  if (!user) return null;
+  // Hooks must run on every render, so the signed-out case is handled after them.
+  const studentKey = user ? user.id || user.usn || user.email : '';
 
-  const [team, setTeam] = useState<Team | undefined>(store.getTeamByStudentId(user.id || user.usn || user.email));
+  const [team, setTeam] = useState<Team | undefined>(store.getTeamByStudentId(studentKey));
   const [activeDeadline, setActiveDeadline] = useState<Deadline | undefined>(undefined);
   const [milestones, setMilestones] = useState<Deadline[]>([]);
   const [teamSubmissions, setTeamSubmissions] = useState<Submission[]>([]);
@@ -32,7 +33,8 @@ export default function StudentSubmissionsPage() {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const loadData = () => {
-    const currentTeam = store.getTeamByStudentId(user.id || user.usn || user.email);
+    if (!user) return;
+    const currentTeam = store.getTeamByStudentId(studentKey);
     setTeam(currentTeam);
     // Deadlines applicable to student
     const deadlines = store
@@ -55,12 +57,13 @@ export default function StudentSubmissionsPage() {
   };
 
   useEffect(() => {
+    if (!user) return;
     loadData();
     store.syncFromSupabase().then(() => {
       loadData();
       repairMissingFiles();
     });
-  }, [user.id, user.usn, user.email, user.section]);
+  }, [studentKey, user?.section]);
 
   /**
    * Self-repair: if this browser still holds a document the server never
@@ -68,7 +71,7 @@ export default function StudentSubmissionsPage() {
    * version and timestamp are never touched.
    */
   const repairMissingFiles = async () => {
-    const currentTeam = store.getTeamByStudentId(user.id || user.usn || user.email);
+    const currentTeam = store.getTeamByStudentId(studentKey);
     if (!currentTeam) return;
     const subs = store.getSubmissionsForTeam(currentTeam.id);
 
@@ -198,7 +201,7 @@ export default function StudentSubmissionsPage() {
       const res = store.submitDocument(
         deadlineId,
         team.id,
-        user.id,
+        studentKey,
         selectedFile.name,
         selectedFile.type || 'application/pdf',
         selectedFile.size,
@@ -238,6 +241,8 @@ export default function StudentSubmissionsPage() {
     const i = Math.floor(Math.log(bytes) / Math.log(k));
     return `${(bytes / Math.pow(k, i)).toFixed(1)} ${sizes[i]}`;
   };
+
+  if (!user) return null;
 
   return (
     <DashboardLayout>
