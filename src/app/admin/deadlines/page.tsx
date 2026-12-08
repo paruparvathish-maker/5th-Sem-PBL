@@ -190,6 +190,54 @@ export default function AdminDeadlinesPage() {
     }
   };
 
+  const handleSendFacultyReminders = async () => {
+    const confirmed = window.confirm(
+      'Email all faculty guides about the closing week?\n\n' +
+        'Each guide receives one professional notice: the mandatory Final Project Demo before 12 Dec (15 marks per student), the Final Research Paper on 16 Dec (20 marks per student), the guide meetings assigned in the 8–11 Dec window, and the Review 1 / Review 2 marks still pending on their account.'
+    );
+    if (!confirmed) return;
+
+    setNotifyingDeadlineId('FACULTY');
+    try {
+      let offset = 0;
+      let notified = 0;
+      let withPendingMarks = 0;
+      let failures = 0;
+      let total = 0;
+
+      // Faculty are emailed in pages so one call stays inside the time limit.
+      for (let guard = 0; guard < 40; guard++) {
+        setMessage(`Sending faculty reminders... ${notified} sent so far.`);
+        const resp = await fetch('/api/notifications/faculty-reminders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: user.id, role: user.role, offset, limit: 20 })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) {
+          setMessage(data.error || 'Faculty reminder dispatch failed.');
+          return;
+        }
+        total = data.total || total;
+        notified += data.facultyNotified || 0;
+        withPendingMarks += data.facultyWithPendingMarks || 0;
+        failures += data.failures || 0;
+        offset += data.processed || 0;
+        if (!data.remaining || !data.processed) break;
+      }
+
+      setMessage(
+        `Faculty reminders sent: ${notified} of ${total} faculty emailed.` +
+          ` ${withPendingMarks} guide(s) had Review 1 / Review 2 marks pending at send time.` +
+          (failures ? ` ${failures} email(s) failed to send.` : '')
+      );
+    } catch (err: any) {
+      setMessage(err?.message || 'Faculty reminder dispatch failed.');
+    } finally {
+      setNotifyingDeadlineId(null);
+    }
+  };
+
   const handleSendSubmissionReminders = async (deadlineIds?: string[]) => {
     const scopeLabel = deadlineIds?.length
       ? deadlines
@@ -352,6 +400,15 @@ export default function AdminDeadlinesPage() {
               title="Refresh and sync"
             >
               <RefreshCw className="h-4 w-4" />
+            </button>
+            <button
+              onClick={() => handleSendFacultyReminders()}
+              disabled={notifyingDeadlineId === 'FACULTY'}
+              className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-lg shadow-slate-900/20 flex items-center space-x-2 disabled:opacity-60"
+              title="Email every faculty guide the closing-week actions and their pending review marks"
+            >
+              <ShieldCheck className="h-4 w-4" />
+              <span>{notifyingDeadlineId === 'FACULTY' ? 'Sending...' : 'Email All Faculty'}</span>
             </button>
             <button
               onClick={() => handleSendSubmissionReminders()}
