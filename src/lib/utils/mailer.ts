@@ -35,10 +35,23 @@ function getSmtpConfig() {
   return { smtpUser, smtpPass, smtpHost, smtpPort, smtpFrom };
 }
 
+/**
+ * One pooled transport per process instead of a fresh login per message: Gmail
+ * answers rapid re-authentications with `454-4.7.0 Too many login attempts`, so
+ * a campaign of a few dozen notifications could not be delivered otherwise.
+ */
+let pooledTransporter: nodemailer.Transporter | null = null;
+let pooledTransporterUser = '';
+
 function createTransporter() {
   const { smtpUser, smtpPass, smtpHost, smtpPort } = getSmtpConfig();
 
-  return nodemailer.createTransport({
+  if (pooledTransporter && pooledTransporterUser === smtpUser) {
+    return pooledTransporter;
+  }
+
+  pooledTransporterUser = smtpUser;
+  pooledTransporter = nodemailer.createTransport({
     host: smtpHost,
     port: smtpPort,
     secure: smtpPort === 465,
@@ -46,6 +59,10 @@ function createTransporter() {
       user: smtpUser,
       pass: smtpPass,
     },
+    pool: true,
+    maxConnections: 2,
+    maxMessages: 25,
+    idle: 5000,
     tls: {
       rejectUnauthorized: false
     },
@@ -53,6 +70,25 @@ function createTransporter() {
     greetingTimeout: 10000,
     socketTimeout: 20000,
   });
+  return pooledTransporter;
+}
+
+/** A transport that failed on connect must not be reused for the next message. */
+function resetTransporterPool() {
+  try {
+    pooledTransporter?.close?.();
+  } catch {}
+  pooledTransporter = null;
+  pooledTransporterUser = '';
+}
+
+function isThrottleError(err: any): boolean {
+  const code = String(err?.responseCode || '');
+  const message = String(err?.message || '');
+  return (
+    code.startsWith('4') ||
+    /too many login attempts|rate limit|try again later|throttl/i.test(message)
+  );
 }
 
 interface SendOtpEmailOptions {
@@ -379,7 +415,7 @@ Kanakapura Road, Udayapura, Bangalore, Karnataka - 560082
     `;
 
     let lastError: any = null;
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       try {
         const transporter = createTransporter();
         await transporter.sendMail({
@@ -405,7 +441,12 @@ Kanakapura Road, Udayapura, Bangalore, Karnataka - 560082
         console.warn(
           `[Mailer] Notification attempt ${attempt} failed for ${masked} (${err?.responseCode || 'n/a'}): ${err?.message}`
         );
-        if (attempt === 1) await new Promise((r) => setTimeout(r, 900));
+        if (isThrottleError(err)) {
+          resetTransporterPool();
+          if (attempt < 3) await new Promise((r) => setTimeout(r, attempt === 1 ? 2500 : 5000));
+        } else if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 900));
+        }
       }
     }
 
