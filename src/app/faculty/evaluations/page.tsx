@@ -59,7 +59,9 @@ function FacultyEvaluationsContent() {
   }, [user.id, user.email, user.name]);
 
   const [selectedTeamId, setSelectedTeamId] = useState(preselectedTeamId || assignedTeams[0]?.id || '');
-  const [selectedDeadlineId, setSelectedDeadlineId] = useState(allDeadlines[0]?.id || '');
+  const [selectedDeadlineId, setSelectedDeadlineId] = useState(
+    allDeadlines.find((d) => d.deadlineType !== 'meeting')?.id || allDeadlines[0]?.id || ''
+  );
   const scope: EvaluationScope = 'individual';
 
   // Individual student scores (for individual scope)
@@ -262,7 +264,10 @@ function FacultyEvaluationsContent() {
                 }}
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500"
               >
-                {allDeadlines.map((d) => (
+                {/* Guide meetings carry no marks, so they are not graded here. */}
+                {allDeadlines
+                  .filter((d) => d.deadlineType !== 'meeting')
+                  .map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.title}
                   </option>

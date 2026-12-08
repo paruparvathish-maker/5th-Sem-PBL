@@ -23,6 +23,7 @@ export default function StudentSubmissionsPage() {
 
   const [team, setTeam] = useState<Team | undefined>(store.getTeamByStudentId(user.id || user.usn || user.email));
   const [activeDeadline, setActiveDeadline] = useState<Deadline | undefined>(undefined);
+  const [milestones, setMilestones] = useState<Deadline[]>([]);
   const [teamSubmissions, setTeamSubmissions] = useState<Submission[]>([]);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileDataUrl, setFileDataUrl] = useState<string>('');
@@ -34,10 +35,18 @@ export default function StudentSubmissionsPage() {
     const currentTeam = store.getTeamByStudentId(user.id || user.usn || user.email);
     setTeam(currentTeam);
     // Deadlines applicable to student
-    const deadlines = store.getDeadlinesForStudent(user.section);
-    // Find 1st review deadline or first active deadline
-    const rev1 = deadlines.find(d => d.id === 'dl-review-1' || d.title.toLowerCase().includes('1st review')) || deadlines[0];
-    setActiveDeadline(rev1);
+    const deadlines = store
+      .getDeadlinesForStudent(user.section)
+      .filter((deadline) => deadline.submissionRequired);
+    setMilestones(deadlines);
+    // A link from the deadlines page names the milestone it wants opened.
+    const requestedId =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('deadlineId') : null;
+    const selected =
+      (requestedId ? deadlines.find((deadline) => deadline.id === requestedId) : undefined) ||
+      deadlines.find((deadline) => deadline.id === 'dl-review-1' || deadline.title.toLowerCase().includes('1st review')) ||
+      deadlines[0];
+    setActiveDeadline(selected);
 
     if (currentTeam) {
       const subs = store.getSubmissionsForTeam(currentTeam.id);
@@ -99,11 +108,15 @@ export default function StudentSubmissionsPage() {
   };
 
   // Existing submission for 1st Review
-  const currentSubmission = teamSubmissions.find(s => 
-    (activeDeadline && s.deadlineId === activeDeadline.id) || 
-    s.deadlineId === 'dl-review-1' || 
-    s.deadlineTitle?.toLowerCase().includes('1st review')
-  );
+  // Only the document for the milestone on screen: a group that submitted one
+  // milestone must still be able to upload the next one.
+  const currentSubmission = activeDeadline
+    ? teamSubmissions.find(
+        (submission) =>
+          submission.deadlineId === activeDeadline.id ||
+          (submission.deadlineTitle || '').trim().toLowerCase() === activeDeadline.title.trim().toLowerCase()
+      )
+    : undefined;
 
   const isLocked = !!currentSubmission && currentSubmission.isLocked !== false;
 
@@ -241,9 +254,12 @@ export default function StudentSubmissionsPage() {
                 5th Semester PBL
               </span>
             </div>
-            <h1 className="text-2xl font-extrabold text-slate-900 mt-2">1st Review Report Submission</h1>
+            <h1 className="text-2xl font-extrabold text-slate-900 mt-2">
+              {activeDeadline ? `${activeDeadline.title} Submission` : 'Phase 1 Submission'}
+            </h1>
             <p className="text-sm text-slate-600 mt-1">
-              Upload your completed Phase 1 / 1st Review Report. Once saved and locked, the document is visible to all teammates, your Faculty Guide, and Admin.
+              {activeDeadline?.description ||
+                'Upload your completed Phase 1 deliverable. Once saved and locked, the document is visible to all teammates, your Faculty Guide, and Admin.'}
             </p>
           </div>
           <div className="flex flex-col items-start md:items-end gap-1.5 shrink-0">
@@ -254,6 +270,37 @@ export default function StudentSubmissionsPage() {
             <span className="text-[11px] text-slate-500 font-medium">Guide: {team?.guideName || 'Assigned Guide'}</span>
           </div>
         </div>
+
+        {/* Milestone switcher: every submission milestone is uploadable */}
+        {milestones.length > 1 && (
+          <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm flex flex-wrap gap-2">
+            {milestones.map((milestone) => {
+              const isActive = activeDeadline?.id === milestone.id;
+              const isDone = teamSubmissions.some((submission) => submission.deadlineId === milestone.id);
+              return (
+                <button
+                  key={milestone.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveDeadline(milestone);
+                    setSelectedFile(null);
+                    setFileDataUrl('');
+                    setRemarks('');
+                    setMessage(null);
+                  }}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold border transition ${
+                    isActive
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <span>{milestone.title}</span>
+                  {isDone && <span className={isActive ? 'ml-1.5' : 'ml-1.5 text-emerald-600'}>✓</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Team & Project Overview Card */}
         {team && (
@@ -319,7 +366,9 @@ export default function StudentSubmissionsPage() {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="font-extrabold text-slate-900 text-lg">1st Review Report Submitted</h3>
+                    <h3 className="font-extrabold text-slate-900 text-lg">
+                      {activeDeadline?.title || 'Deliverable'} Submitted
+                    </h3>
                     <span className="flex items-center gap-1 bg-emerald-100 text-emerald-800 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border border-emerald-200">
                       <Lock className="w-3 h-3" /> Locked
                     </span>
@@ -418,7 +467,9 @@ export default function StudentSubmissionsPage() {
                   <Upload className="h-6 w-6" />
                 </div>
                 <div>
-                  <h3 className="font-extrabold text-slate-900 text-lg">Upload 1st Review Report</h3>
+                  <h3 className="font-extrabold text-slate-900 text-lg">
+                    Upload {activeDeadline?.title || 'Phase 1 Deliverable'}
+                  </h3>
                   <p className="text-xs text-slate-500">
                     Upload your Phase 1 report (PDF or Word document, max 10 MB — compress larger PDFs).
                   </p>
@@ -509,7 +560,9 @@ export default function StudentSubmissionsPage() {
                   }`}
                 >
                   <Lock className="w-4 h-4" />
-                  <span>{isSubmitting ? 'Submitting & Locking...' : 'Save & Lock 1st Review Report'}</span>
+                  <span>
+                    {isSubmitting ? 'Submitting & Locking...' : `Save & Lock ${activeDeadline?.title || 'Submission'}`}
+                  </span>
                 </button>
               </div>
 
