@@ -417,6 +417,10 @@ class PBLStore {
               }
             });
 
+            // The milestones of the closing Phase I weeks must exist on the server
+            // too, so the reminder campaign and the deadlines API see them.
+            this.deadlines = withRequiredMilestones(this.deadlines);
+            this.ensureFinalGuideMeetings();
             this.initialized = true;
             return;
           }
