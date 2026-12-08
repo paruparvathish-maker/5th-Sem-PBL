@@ -548,8 +548,8 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     teamNumber: 'C7',
     section: 'C',
     guideName: 'Mrs. Megha D',
-    projectTitle: "AR Ambient Lighting Estimator for Synthetic 3D Objects",
-    projectDescription: "5th Semester PBL Project: AR Ambient Lighting Estimator for Synthetic 3D Objects",
+    projectTitle: "GeoLens Underground Utility Visualization System",
+    projectDescription: "5th Semester PBL Project: GeoLens Underground Utility Visualization System",
     students: [
       { usn: '1DT24CS146', name: 'Megha H' },
       { usn: '1DT24CS147', name: 'Meghana B S' },
