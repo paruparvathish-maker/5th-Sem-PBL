@@ -9,9 +9,26 @@ import {
   RefreshCw, UploadCloud, Download, ExternalLink, FileCheck, Clock,
   FileX, AlertCircle, Sparkles, Filter, CheckCircle, ShieldAlert
 } from 'lucide-react';
-import { Team, SectionCode, ResearchPaperStatus } from '@/lib/types/pbl';
+import { Team, SectionCode, ResearchPaperStatus, Submission } from '@/lib/types/pbl';
 import { isExecutiveViewer, getIndustryPersonAccess, getIndustryExpertForTeam } from '@/lib/auth/roles';
 import { downloadSubmissionFile, viewSubmissionFile, viewProofFile } from '@/lib/utils/download';
+
+type Sem5SubmissionKind = 'review1' | 'demo' | 'researchPaper';
+
+const SEM5_KINDS: { key: Sem5SubmissionKind; label: string }[] = [
+  { key: 'review1', label: 'Review 1 Reports' },
+  { key: 'demo', label: 'Final Project Demo' },
+  { key: 'researchPaper', label: 'Final Research Paper' },
+];
+
+/** Maps a 5th-sem submission to the deliverable it belongs to. */
+function matchesSem5Kind(sub: Submission, kind: Sem5SubmissionKind): boolean {
+  const id = sub.deadlineId || '';
+  const title = (sub.deadlineTitle || '').toLowerCase();
+  if (kind === 'demo') return id === 'dl-final-demo' || title.includes('final project demo');
+  if (kind === 'researchPaper') return id === 'dl-final-research-paper' || title.includes('research paper');
+  return id === 'dl-review-1' || title.includes('1st review') || /review\s*1/.test(title);
+}
 
 export default function AdminTeamsPage() {
   const { user } = useAuth();
@@ -71,6 +88,7 @@ export default function AdminTeamsPage() {
     setSelectedSection('ALL');
     setProofFilter('ALL');
     setFacultyFilter('ALL');
+    setSem5Kind('review1');
   };
 
   const handleManualSync = async () => {
@@ -87,6 +105,7 @@ export default function AdminTeamsPage() {
   const [selectedSection, setSelectedSection] = useState<string>('ALL');
   const [facultyFilter, setFacultyFilter] = useState<string>('ALL');
   const [proofFilter, setProofFilter] = useState<'ALL' | 'SUBMITTED' | 'PENDING'>('ALL');
+  const [sem5Kind, setSem5Kind] = useState<Sem5SubmissionKind>('review1');
   const [message, setMessage] = useState<string | null>(null);
 
   const [showModal, setShowModal] = useState(false);
@@ -128,8 +147,18 @@ export default function AdminTeamsPage() {
     : ['A', 'B', 'C', 'D', 'E', 'F'];
 
   const sem5AllTeams = teams.filter(t => (t.semester || 5) === 5 && (!industryAccess.isIndustry || sem5AllowedSections.includes(t.section)));
-  const sem5SubmittedCount = sem5AllTeams.filter(t => store.getSubmissionsForTeam(t.id).length > 0).length;
-  const sem5PendingCount = sem5AllTeams.length - sem5SubmittedCount;
+
+  // Each 5th-sem deliverable (Review 1, Final Demo, Final Research Paper) is
+  // tracked separately so the admin can see exactly who submitted and who did not.
+  const sem5SubmissionsForKind = (teamId: string, kind: Sem5SubmissionKind = sem5Kind) =>
+    store.getSubmissionsForTeam(teamId).filter(sub => matchesSem5Kind(sub, kind));
+  const sem5KindLabel = SEM5_KINDS.find(k => k.key === sem5Kind)?.label || 'Review 1 Reports';
+  const sem5KindSubmittedCount = sem5AllTeams.filter(t => sem5SubmissionsForKind(t.id).length > 0).length;
+  const sem5KindPendingCount = sem5AllTeams.length - sem5KindSubmittedCount;
+  const sem5KindCounts = SEM5_KINDS.reduce((acc, k) => {
+    acc[k.key] = sem5AllTeams.filter(t => sem5SubmissionsForKind(t.id, k.key).length > 0).length;
+    return acc;
+  }, {} as Record<Sem5SubmissionKind, number>);
 
   // Unique faculty guides in current semester view
   const uniqueGuides = Array.from(
@@ -153,7 +182,7 @@ export default function AdminTeamsPage() {
     const matchesFaculty = facultyFilter === 'ALL' || t.guideName === facultyFilter;
 
     const has4thProof = isSem4Submitted(t);
-    const has5thSubmission = store.getSubmissionsForTeam(t.id).length > 0;
+    const has5thSubmission = sem5SubmissionsForKind(t.id).length > 0;
     const isSubmitted = (t.semester || 5) === 4 ? has4thProof : has5thSubmission;
 
     const matchesProof =
@@ -167,8 +196,8 @@ export default function AdminTeamsPage() {
   const submittedFiltered = filteredTeams.filter(isSem4Submitted);
   const pendingFiltered = filteredTeams.filter(t => !isSem4Submitted(t));
 
-  const submitted5thFiltered = filteredTeams.filter(t => store.getSubmissionsForTeam(t.id).length > 0);
-  const pending5thFiltered = filteredTeams.filter(t => store.getSubmissionsForTeam(t.id).length === 0);
+  const submitted5thFiltered = filteredTeams.filter(t => sem5SubmissionsForKind(t.id).length > 0);
+  const pending5thFiltered = filteredTeams.filter(t => sem5SubmissionsForKind(t.id).length === 0);
 
   const handleOpenAddModal = () => {
     if (isReadOnly) return;
@@ -246,31 +275,39 @@ export default function AdminTeamsPage() {
   const exportToCSV = () => {
     const headers = activeTab === 4
       ? ['Semester', 'Section', 'Group Number', 'Assigned Faculty Guide', 'Paper Status', 'Proof Document Uploaded', 'Proof File Name']
-      : ['Semester', 'Section', 'Group Number', 'Project Title', 'Assigned Guide', 'Member Count'];
+      : ['Semester', 'Section', 'Group Number', 'Project Title', 'Assigned Guide', 'Member Count', `${sem5KindLabel} Status`, `${sem5KindLabel} File`];
 
-    const rows = filteredTeams.map(t => activeTab === 4 ? [
-      4,
-      t.section,
-      t.teamNumber,
-      `"${(t.guideName || 'Unassigned').replace(/"/g, '""')}"`,
-      t.researchPaperStatus || 'submitted',
-      Boolean(t.researchPaperProofName || t.researchPaperProofPath) ? 'YES' : 'NO',
-      `"${(t.researchPaperProofName || 'None').replace(/"/g, '""')}"`
-    ] : [
-      5,
-      t.section,
-      t.teamNumber,
-      `"${t.projectTitle.replace(/"/g, '""')}"`,
-      `"${(t.guideName || 'Unassigned').replace(/"/g, '""')}"`,
-      t.members?.length || 0
-    ]);
+    const rows = filteredTeams.map(t => {
+      if (activeTab === 4) {
+        return [
+          4,
+          t.section,
+          t.teamNumber,
+          `"${(t.guideName || 'Unassigned').replace(/"/g, '""')}"`,
+          t.researchPaperStatus || 'submitted',
+          Boolean(t.researchPaperProofName || t.researchPaperProofPath) ? 'YES' : 'NO',
+          `"${(t.researchPaperProofName || 'None').replace(/"/g, '""')}"`
+        ];
+      }
+      const kindSubs = sem5SubmissionsForKind(t.id);
+      return [
+        5,
+        t.section,
+        t.teamNumber,
+        `"${t.projectTitle.replace(/"/g, '""')}"`,
+        `"${(t.guideName || 'Unassigned').replace(/"/g, '""')}"`,
+        t.members?.length || 0,
+        kindSubs.length > 0 ? 'SUBMITTED' : 'NOT SUBMITTED',
+        `"${(kindSubs[0]?.fileName || 'None').replace(/"/g, '""')}"`
+      ];
+    });
 
     const csvContent = [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.setAttribute('href', url);
-    link.setAttribute('download', `PBL_${activeTab}th_Sem_Teams_${selectedSection}.csv`);
+    link.setAttribute('download', `PBL_${activeTab}th_Sem_${activeTab === 5 ? `${sem5Kind}_` : ''}Teams_${selectedSection}.csv`);
     link.style.visibility = 'hidden';
     document.body.appendChild(link);
     link.click();
@@ -279,9 +316,8 @@ export default function AdminTeamsPage() {
 
   // Helper renderer for a single team card
   const renderTeamCard = (t: Team, isProofSubmitted: boolean) => {
-    const submissions = store.getSubmissionsForTeam(t.id);
-    const hasSubmission = submissions.length > 0;
-    const isSubmitted = (t.semester || 5) === 4 ? isProofSubmitted : hasSubmission;
+    const submissions = sem5SubmissionsForKind(t.id);
+    const isSubmitted = (t.semester || 5) === 4 ? isProofSubmitted : submissions.length > 0;
 
     return (
       <div
@@ -303,12 +339,12 @@ export default function AdminTeamsPage() {
                 isSubmitted ? (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-300">
                     <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
-                    <span>Deliverable Submitted</span>
+                    <span>{sem5KindLabel} Submitted</span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-extrabold text-amber-800 bg-amber-50 border border-amber-300">
                     <Clock className="w-3.5 h-3.5 text-amber-600" />
-                    <span>Pending Submission</span>
+                    <span>{sem5KindLabel} Not Submitted</span>
                   </span>
                 )
               )}
@@ -397,10 +433,10 @@ export default function AdminTeamsPage() {
           {/* 5th Sem Submissions */}
           {activeTab === 5 && (
             <div className="pt-3 border-t border-slate-100 space-y-2">
-              <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Submissions ({submissions.length})</h4>
+              <h4 className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{sem5KindLabel} Submissions ({submissions.length})</h4>
               <div className="grid grid-cols-1 gap-1.5">
                 {submissions.length === 0 && (
-                  <p className="text-xs text-slate-400 p-2 text-center">No submissions yet.</p>
+                  <p className="text-xs text-slate-400 p-2 text-center">No {sem5KindLabel} uploaded yet.</p>
                 )}
                 {submissions.map(sub => (
                   <div key={sub.id} className="flex items-center justify-between text-xs bg-slate-50 p-2.5 rounded-lg border border-slate-100 gap-2">
@@ -642,6 +678,41 @@ export default function AdminTeamsPage() {
           </div>
         )}
 
+        {/* 5th Sem Submission Type Switcher */}
+        {activeTab === 5 && (
+          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center gap-3">
+            <span className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
+              <Filter className="w-4 h-4" /> Submission Type:
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {SEM5_KINDS.map(kind => {
+                const isKindActive = sem5Kind === kind.key;
+                return (
+                  <button
+                    key={kind.key}
+                    onClick={() => {
+                      setSem5Kind(kind.key);
+                      setProofFilter('ALL');
+                    }}
+                    className={`px-4 py-2 rounded-xl text-xs font-extrabold border transition flex items-center gap-2 ${
+                      isKindActive
+                        ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+                        : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    }`}
+                  >
+                    <span>{kind.label}</span>
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                      isKindActive ? 'bg-amber-400 text-slate-900' : 'bg-emerald-100 text-emerald-800'
+                    }`}>
+                      {sem5KindCounts[kind.key]}/{sem5AllTeams.length} submitted
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* 5th Sem Metric Filter Cards */}
         {activeTab === 5 && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -670,11 +741,11 @@ export default function AdminTeamsPage() {
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider opacity-90">Deliverables Submitted</span>
+                <span className="text-xs font-bold uppercase tracking-wider opacity-90">{sem5KindLabel} Submitted</span>
                 <FileCheck className={`w-5 h-5 ${proofFilter === 'SUBMITTED' ? 'text-white' : 'text-emerald-600'}`} />
               </div>
-              <p className="text-3xl font-black mt-2 text-emerald-600 sm:text-inherit">{sem5SubmittedCount}</p>
-              <p className="text-[11px] mt-1 opacity-80">Teams uploaded Phase 1 Review Deliverables</p>
+              <p className="text-3xl font-black mt-2 text-emerald-600 sm:text-inherit">{sem5KindSubmittedCount}</p>
+              <p className="text-[11px] mt-1 opacity-80">Teams that uploaded their {sem5KindLabel}</p>
             </button>
 
             <button
@@ -686,11 +757,11 @@ export default function AdminTeamsPage() {
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider opacity-90">Pending Submission</span>
+                <span className="text-xs font-bold uppercase tracking-wider opacity-90">{sem5KindLabel} Not Submitted</span>
                 <Clock className={`w-5 h-5 ${proofFilter === 'PENDING' ? 'text-white' : 'text-amber-600'}`} />
               </div>
-              <p className="text-3xl font-black mt-2 text-amber-600 sm:text-inherit">{sem5PendingCount}</p>
-              <p className="text-[11px] mt-1 opacity-80">Teams awaiting deliverable upload</p>
+              <p className="text-3xl font-black mt-2 text-amber-600 sm:text-inherit">{sem5KindPendingCount}</p>
+              <p className="text-[11px] mt-1 opacity-80">Teams that have not uploaded their {sem5KindLabel}</p>
             </button>
           </div>
         )}
@@ -775,7 +846,7 @@ export default function AdminTeamsPage() {
                 }`}
               >
                 <FileCheck className="w-3.5 h-3.5" />
-                <span>{activeTab === 4 ? `Proof Uploaded (${sem4SubmittedCount})` : `Deliverables Submitted (${sem5SubmittedCount})`}</span>
+                <span>{activeTab === 4 ? `Proof Uploaded (${sem4SubmittedCount})` : `${sem5KindLabel} Submitted (${sem5KindSubmittedCount})`}</span>
               </button>
               <button
                 onClick={() => setProofFilter('PENDING')}
@@ -786,7 +857,7 @@ export default function AdminTeamsPage() {
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" />
-                <span>{activeTab === 4 ? `Pending Upload (${sem4PendingCount})` : `Pending Submission (${sem5PendingCount})`}</span>
+                <span>{activeTab === 4 ? `Pending Upload (${sem4PendingCount})` : `${sem5KindLabel} Not Submitted (${sem5KindPendingCount})`}</span>
               </button>
             </div>
 
@@ -888,10 +959,10 @@ export default function AdminTeamsPage() {
                     </div>
                     <div>
                       <h3 className="text-base font-extrabold text-emerald-950">
-                        Deliverables Submitted by Student Teams (1st Review Reports)
+                        {sem5KindLabel} — Submitted by Student Teams ({submitted5thFiltered.length})
                       </h3>
                       <p className="text-xs text-emerald-700">
-                        Teams who have successfully uploaded project reports, IEEE papers, or phase deliverables.
+                        Teams that have uploaded their {sem5KindLabel} on the portal.
                       </p>
                     </div>
                   </div>
@@ -924,10 +995,10 @@ export default function AdminTeamsPage() {
                     </div>
                     <div>
                       <h3 className="text-base font-extrabold text-amber-950">
-                        Pending Deliverable Submissions (Student Team Upload Awaiting)
+                        {sem5KindLabel} — Not Submitted ({pending5thFiltered.length})
                       </h3>
                       <p className="text-xs text-amber-800">
-                        These 5th semester teams have not yet uploaded their Phase 1 Review Report document.
+                        These 5th semester teams have not yet uploaded their {sem5KindLabel}.
                       </p>
                     </div>
                   </div>
@@ -939,7 +1010,7 @@ export default function AdminTeamsPage() {
                 {pending5thFiltered.length === 0 ? (
                   <div className="bg-white border border-emerald-200 rounded-2xl p-8 text-center space-y-2">
                     <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto" />
-                    <p className="text-xs font-bold text-emerald-800">Outstanding! All teams in this selection have submitted their deliverables.</p>
+                    <p className="text-xs font-bold text-emerald-800">All teams in this selection have submitted their {sem5KindLabel}.</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
