@@ -4934,7 +4934,7 @@
     {
       "id": "stud-1DT25CS421",
       "email": "1dt25cs421@dsatm.edu.in",
-      "name": "Elina D",
+      "name": "Elina Dara",
       "usn": "1DT25CS421",
       "role": "student",
       "section": "B",
@@ -6891,8 +6891,8 @@
       "teamNumber": "B10",
       "section": "B",
       "semester": 5,
-      "projectTitle": "GrainGuard – Smart Grain Storage Monitoring System",
-      "projectDescription": "5th Semester PBL Project: GrainGuard – Smart Grain Storage Monitoring System",
+      "projectTitle": "ThesisVault: Consent-Controlled Access and Page-Anchored Review of Student Project Artefacts",
+      "projectDescription": "5th Semester PBL Project: ThesisVault: Consent-Controlled Access and Page-Anchored Review of Student Project Artefacts",
       "guideId": "fac-26",
       "guideName": "Mr. Chandrashekar G",
       "guideEmail": "chandrashekar-cse@dsatm.edu.in",
@@ -7234,6 +7234,16 @@
           "isFirstLogin": true,
           "createdAt": "2026-11-11T03:48:26.604Z",
           "phone": "9845042920"
+        },
+        {
+          "id": "stud-1DT25CS421",
+          "email": "1dt25cs421@dsatm.edu.in",
+          "name": "Elina Dara",
+          "usn": "1DT25CS421",
+          "role": "student",
+          "section": "B",
+          "isFirstLogin": true,
+          "createdAt": "2026-11-11T03:48:26.627Z"
         }
       ],
       "createdAt": "2026-11-10T14:58:26.262Z",
@@ -18359,7 +18369,7 @@
       "facultyName": "Mr. Chandrashekar G",
       "teamId": "team-5-B-B10",
       "teamNumber": "B10",
-      "projectTitle": "GrainGuard – Smart Grain Storage Monitoring System",
+      "projectTitle": "ThesisVault: Consent-Controlled Access and Page-Anchored Review of Student Project Artefacts",
       "meetingDate": "2026-12-10T10:00:00+05:30",
       "location": "CSE Department — Respective Guide's Cabin",
       "agenda": "Final review of the project demo, the research paper draft and submission readiness ahead of the Final Project Demo (12 Dec, 5:00 PM) and Final Research Paper (16 Dec, 5:00 PM) deadlines.",

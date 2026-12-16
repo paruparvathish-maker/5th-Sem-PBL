@@ -354,8 +354,8 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     teamNumber: 'B10',
     section: 'B',
     guideName: 'Mr. Chandrashekar G',
-    projectTitle: "GrainGuard – Smart Grain Storage Monitoring System",
-    projectDescription: "5th Semester PBL Project: GrainGuard – Smart Grain Storage Monitoring System",
+    projectTitle: "ThesisVault: Consent-Controlled Access and Page-Anchored Review of Student Project Artefacts",
+    projectDescription: "5th Semester PBL Project: ThesisVault: Consent-Controlled Access and Page-Anchored Review of Student Project Artefacts",
     students: [
       { usn: '1DT24CS074', name: 'Deepthi Reddy' },
       { usn: '1DT24CS075', name: 'Devika R' },
@@ -425,6 +425,7 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
       { usn: '1DT24CS098', name: 'HS Shreesha' },
       { usn: '1DT24CS087', name: 'ERANNA GIDANI' },
       { usn: '1DT24CS061', name: 'Chetan M Reddy' },
+      { usn: '1DT25CS421', name: 'Elina Dara' },
     ]
   },
   {
