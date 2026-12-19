@@ -25,8 +25,24 @@ export interface PendingMilestone {
   id: string;
   title: string;
   dueLabel: string;
+  dueFullLabel: string;
   maxMarks: number;
   passed: boolean;
+}
+
+/** Long form with the weekday, e.g. "Sunday, 20 December 2026 at 11:59 pm". */
+function formatFullDueLabel(dueDate: string): string {
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) return 'as per the portal schedule';
+  return due.toLocaleString('en-IN', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  });
 }
 
 /** Every submission milestone (optionally a subset) with its marks and status. */
@@ -41,6 +57,7 @@ export function pendingSubmissionMilestones(deadlineIds?: string[]): PendingMile
     id: deadline.id,
     title: deadline.title,
     dueLabel: formatDueDate(deadline),
+    dueFullLabel: formatFullDueLabel(deadline.dueDate),
     maxMarks: maxMarksForDeadline(deadline),
     passed: new Date(deadline.dueDate).getTime() < now,
   }));
@@ -123,38 +140,70 @@ export async function notifyPendingSubmissions(
       const overdue = pending.filter((milestone) => milestone.passed);
       const pendingNames = pending.map((milestone) => milestone.title).join(' and ');
 
+      const researchPaperOnly =
+        pending.length === 1 &&
+        (pending[0].id === 'dl-final-research-paper' || /research\s*paper/i.test(pending[0].title));
+
       recipients.forEach((student) => {
         if (plannedEmails.has(student.email)) return;
         plannedEmails.add(student.email);
         plannedStudents += 1;
         if (dryRun) return;
 
-        tasks.push(() =>
-          sendPblNotificationEmail({
-            to: student.email,
-            greetingName: student.name,
-            subject: `Action required: ${pendingNames} pending for Group ${team.teamNumber}`,
-            heading: 'Completion of your pending PBL submissions',
-            intro: `This is a formal reminder from the Department of Computer Science and Engineering. Our records show that Group ${team.teamNumber} (Section ${team.section}) is yet to complete the following submission${
+        const subject = researchPaperOnly
+          ? `Reminder: Final Research Paper submission pending — Group ${team.teamNumber}, Section ${team.section}`
+          : `Action required: ${pendingNames} pending for Group ${team.teamNumber}`;
+        const heading = researchPaperOnly
+          ? 'Final Research Paper submission is still pending for your group'
+          : 'Completion of your pending PBL submissions';
+        const intro = researchPaperOnly
+          ? `This is a formal reminder from the Department of Computer Science and Engineering, DSATM. Our records show that Section ${team.section}, Group ${team.teamNumber} has not yet submitted the Final Research Paper on the DSATM Industrial PBL Portal.`
+          : `This is a formal reminder from the Department of Computer Science and Engineering. Our records show that Group ${team.teamNumber} (Section ${team.section}) is yet to complete the following submission${
               pending.length === 1 ? '' : 's'
-            } on the DSATM Industrial PBL Portal: ${pendingNames}.`,
-            details: [
+            } on the DSATM Industrial PBL Portal: ${pendingNames}.`;
+        const details = researchPaperOnly
+          ? [
+              { label: 'Project group', value: `Section ${team.section} — Group ${team.teamNumber}` },
+              { label: 'Project title', value: team.projectTitle || 'PBL Project' },
+              { label: 'Milestone', value: pending[0].title },
+              { label: 'Submission deadline', value: pending[0].dueFullLabel },
+              { label: 'Marks', value: `${pending[0].maxMarks} marks per student (individual)` },
+            ]
+          : [
               { label: 'Project group', value: `Section ${team.section} — Group ${team.teamNumber}` },
               ...pending.map((milestone) => ({
                 label: milestone.title,
                 value: `${milestone.dueLabel} · ${milestone.maxMarks} marks per student`,
               })),
-            ],
-            paragraphs: [
+            ];
+        const paragraphs = researchPaperOnly
+          ? [
+              `The submission window is open until <strong>${pending[0].dueFullLabel}</strong>. Kindly upload the final research paper in the department format as a single PDF before the deadline.`,
+              'Only one submission is required per group; any member may upload the paper on behalf of the team. Marks are awarded to every student individually by the faculty guide after verification, so this submission is an individual academic requirement for all group members.',
+              'If your group has already submitted the paper, please disregard this message. If you face any difficulty with the upload, contact your faculty guide before the deadline.',
+            ]
+          : [
               overdue.length > 0
                 ? `Please note that the deadline for <strong>${overdue
                     .map((milestone) => milestone.title)
                     .join(' and ')}</strong> has already passed. If your group has submitted the document, kindly disregard this message; otherwise contact your faculty guide at the earliest so that a submission window can be considered.`
-                : 'The submission window is still open, and the portal accepts the upload until 5:00 PM on the due date.',
+                : `The submission window is still open, and the portal accepts the upload until ${pending
+                    .map((milestone) => milestone.dueLabel)
+                    .join(' / ')}.`,
               'Only one upload per group is required; any member may submit on behalf of the team. Marks for each milestone are awarded to every student individually by the faculty guide after verification, so the submission is an individual academic requirement even though the document is shared.',
               'Kindly coordinate with your group members and faculty guide, and upload the document as a single PDF through the portal to avoid any delay in your Phase I evaluation.',
-            ],
-            ctaLabel: 'Open the submission portal',
+            ];
+
+        tasks.push(() =>
+          sendPblNotificationEmail({
+            to: student.email,
+            greetingName: student.name,
+            subject,
+            heading,
+            intro,
+            details,
+            paragraphs,
+            ctaLabel: researchPaperOnly ? 'Upload the research paper' : 'Open the submission portal',
             ctaUrl: portalUrl,
             closing: 'We appreciate your prompt attention to this academic requirement.',
             footnote:
