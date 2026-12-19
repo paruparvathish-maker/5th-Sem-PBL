@@ -6,7 +6,7 @@
  *
  *   • one guide meeting window for every project group, 08–11 December 2026
  *   • Final Project Demo, 12 December 2026, 5:00 PM — 15 marks per student
- *   • Final Research Paper, 16 December 2026, 5:00 PM — 20 marks per student
+ *   • Final Research Paper, 20 December 2026, 11:59 PM — 20 marks per student (extended from 16 Dec)
  *
  * Titles are matched to the department sheet by `criterionForText`, so
  * "Final Project Demo" grades into the "Demo Review 3 (15)" column and
@@ -37,7 +37,7 @@ export const FINAL_RESEARCH_PAPER_DEADLINE: Deadline = {
   description:
     'Final research paper of your project, in the department format, uploaded as a single PDF. Marks are awarded individually to every student out of 20 (Research Paper column of the BCS506 evaluation sheet).',
   deadlineType: 'submission',
-  dueDate: '2026-12-16T17:00:00+05:30',
+  dueDate: '2026-12-20T23:59:00+05:30',
   applicableSections: ALL_SECTIONS,
   submissionRequired: true,
   status: 'open',
