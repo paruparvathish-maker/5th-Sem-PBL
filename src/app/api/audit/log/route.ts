@@ -77,8 +77,10 @@ export async function POST(request: Request) {
       createdAt: new Date().toISOString()
     };
 
-    // Update disk file backend/data.json and /tmp fallback
-    const targetPaths = [BACKEND_DATA_PATH, TMP_DATA_PATH];
+    // Update disk file backend/data.json and /tmp fallback. On Vercel the project
+    // folder is read-only and the shared database is the source of truth, so the
+    // whole-dataset rewrite is skipped there to save CPU.
+    const targetPaths = process.env.VERCEL ? [] : [BACKEND_DATA_PATH, TMP_DATA_PATH];
     for (const targetPath of targetPaths) {
       try {
         let currentData: any = { auditLogs: [] };
@@ -114,8 +116,9 @@ export async function POST(request: Request) {
         return NextResponse.json({ success: true, log: newLog, duplicate: true });
       }
       existingLogs.unshift(newLog);
+      // Only the audit list is sent; the shared store merges by id and keeps
+      // the other records (teams, evaluations, meetings) unchanged.
       await saveCloudDynamicStore({
-        ...cloudDynamic,
         auditLogs: existingLogs.slice(0, 300)
       });
     } catch {}

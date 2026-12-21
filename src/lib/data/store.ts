@@ -718,7 +718,11 @@ class PBLStore {
         console.error("Save store error:", e);
       }
     } else {
-      // Server-side (Node.js) runtime: write directly to backend/data.json & /tmp fallback
+      // Server-side (Node.js) runtime: write directly to backend/data.json & /tmp fallback.
+      // On Vercel the project folder is read-only and each API route already saves
+      // its own change to the shared database, so rewriting the whole dataset to
+      // disk and re-uploading every record is skipped there to save CPU.
+      if (process.env.VERCEL) return;
       try {
         const fs = require('fs');
         const path = require('path');
@@ -767,7 +771,7 @@ class PBLStore {
    * force after a write or for a manual refresh button).
    */
   public syncFromSupabase(force: boolean = false): Promise<void> {
-    if (typeof window === 'undefined') return this.runSyncFromSupabase();
+    if (typeof window === 'undefined') return this.runSyncFromSupabase(force);
 
     if (this.syncInFlight) {
       return force ? this.syncInFlight.then(() => this.syncFromSupabase(true)) : this.syncInFlight;
@@ -776,14 +780,14 @@ class PBLStore {
       return Promise.resolve();
     }
 
-    this.syncInFlight = this.runSyncFromSupabase().finally(() => {
+    this.syncInFlight = this.runSyncFromSupabase(force).finally(() => {
       this.lastSyncAt = Date.now();
       this.syncInFlight = null;
     });
     return this.syncInFlight;
   }
 
-  private async runSyncFromSupabase() {
+  private async runSyncFromSupabase(force: boolean = false) {
     try {
       const getFastApiUrl = () => {
         if (process.env.FASTAPI_ENABLED !== 'true') return '';
@@ -815,7 +819,9 @@ class PBLStore {
         }
       }
       if (!res || !res.ok) {
-        res = await fetch('/api/db');
+        // A forced refresh skips the server's short snapshot cache so a change
+        // just saved from this device is visible right away.
+        res = await fetch(force ? '/api/db?fresh=1' : '/api/db');
       }
       if (res && res.ok) {
         const data = await res.json();

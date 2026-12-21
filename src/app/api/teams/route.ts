@@ -21,6 +21,9 @@ function proofApiPath(teamId: string): string {
 }
 
 function persistToDisk(updatedTeams: any[]) {
+  // Shared durable storage is the source of truth on Vercel; the local
+  // filesystem there is read-only and rewriting it only wastes CPU.
+  if (process.env.VERCEL) return;
   const dataPaths = [BACKEND_DATA_PATH, TMP_DATA_PATH];
   for (const dp of dataPaths) {
     try {
@@ -88,7 +91,7 @@ export async function GET(request: Request) {
 
     // Base teams: committed dataset, then merged with the shared durable store.
     let teams = store.getAllTeams();
-    if (fs.existsSync(BACKEND_DATA_PATH)) {
+    if (!process.env.VERCEL && fs.existsSync(BACKEND_DATA_PATH)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(BACKEND_DATA_PATH, 'utf8'));
         if (Array.isArray(parsed.teams) && parsed.teams.length > 0) teams = parsed.teams;

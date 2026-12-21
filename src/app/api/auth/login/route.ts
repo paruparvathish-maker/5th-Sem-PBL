@@ -65,8 +65,10 @@ export async function POST(request: Request) {
     const cleanPass = password !== undefined ? String(password).trim() : '';
 
     // 1. Read profiles from disk (preferring backend/data.json) and merge with in-memory store
+    // On Vercel the seeded data.json is already loaded in the store and the
+    // shared database holds the live credentials, so the disk parse is skipped.
     let diskProfiles: any[] = [];
-    if (fs.existsSync(BACKEND_DATA_PATH)) {
+    if (!process.env.VERCEL && fs.existsSync(BACKEND_DATA_PATH)) {
       try {
         const raw = fs.readFileSync(BACKEND_DATA_PATH, 'utf8');
         const data = JSON.parse(raw);
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
         }
       } catch {}
     }
-    if (fs.existsSync(TMP_DATA_PATH) && TMP_DATA_PATH !== BACKEND_DATA_PATH) {
+    if (!process.env.VERCEL && fs.existsSync(TMP_DATA_PATH) && TMP_DATA_PATH !== BACKEND_DATA_PATH) {
       try {
         const raw = fs.readFileSync(TMP_DATA_PATH, 'utf8');
         const data = JSON.parse(raw);

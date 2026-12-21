@@ -19,6 +19,68 @@ import { createHash } from 'crypto';
 import { gunzipSync, gzipSync } from 'zlib';
 
 /**
+ * Short-lived per-instance snapshot cache.
+ *
+ * Building the snapshot (reading the seed file, reading the shared database,
+ * merging, JSON.stringify, hashing and gzip) costs a large amount of Active CPU
+ * on every page load. The finished bytes are kept for a few seconds so repeated
+ * loads on the same instance reuse them. Any write on this instance clears it.
+ */
+interface SnapshotCacheEntry {
+  body: string;
+  etag: string;
+  gzip: Uint8Array | null;
+  expiresAt: number;
+}
+
+const SNAPSHOT_TTL_MS = 10_000;
+const snapshotGlobal = globalThis as unknown as { __pblSnapshotCache?: SnapshotCacheEntry | null };
+
+function readSnapshotCache(): SnapshotCacheEntry | null {
+  const entry = snapshotGlobal.__pblSnapshotCache;
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    snapshotGlobal.__pblSnapshotCache = null;
+    return null;
+  }
+  return entry;
+}
+
+function clearSnapshotCache() {
+  snapshotGlobal.__pblSnapshotCache = null;
+}
+
+/** Sends a prepared snapshot, with 304 support and a cached gzip body. */
+function sendSnapshot(request: Request, entry: SnapshotCacheEntry) {
+  const headers: Record<string, string> = {
+    ETag: entry.etag,
+    'Cache-Control': 'private, no-cache',
+    'Content-Type': 'application/json',
+    Vary: 'Accept-Encoding',
+    'X-Robots-Tag': 'noindex',
+  };
+  const ifNoneMatch = request.headers.get('if-none-match') || '';
+  if (ifNoneMatch.split(',').map((t) => t.trim()).includes(entry.etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+
+  // The snapshot is ~0.5 MB of JSON; compressing it in the function cuts the
+  // bytes Vercel has to deliver on every page load by roughly 90%. Level 1 is
+  // several times cheaper in CPU than the default level and is cached after
+  // the first request.
+  if ((request.headers.get('accept-encoding') || '').includes('gzip')) {
+    if (!entry.gzip) {
+      entry.gzip = gzipSync(Buffer.from(entry.body, 'utf8'), { level: 1 });
+    }
+    headers['Content-Encoding'] = 'gzip';
+    headers['Content-Length'] = String(entry.gzip.length);
+    return new Response(entry.gzip as unknown as BodyInit, { status: 200, headers });
+  }
+
+  return new Response(entry.body, { status: 200, headers });
+}
+
+/**
  * Sends the snapshot with an ETag. Browsers revalidate with If-None-Match, and an
  * unchanged snapshot is answered with an empty 304 instead of the full body, so
  * repeated page loads cost almost no Fast Origin Transfer.
@@ -26,28 +88,14 @@ import { gunzipSync, gzipSync } from 'zlib';
 function snapshotResponse(request: Request, data: any) {
   const body = JSON.stringify(data);
   const etag = `W/"${createHash('sha1').update(body).digest('base64url')}"`;
-  const headers: Record<string, string> = {
-    ETag: etag,
-    'Cache-Control': 'private, no-cache',
-    'Content-Type': 'application/json',
-    Vary: 'Accept-Encoding',
-    'X-Robots-Tag': 'noindex',
+  const entry: SnapshotCacheEntry = {
+    body,
+    etag,
+    gzip: null,
+    expiresAt: Date.now() + SNAPSHOT_TTL_MS,
   };
-  const ifNoneMatch = request.headers.get('if-none-match') || '';
-  if (ifNoneMatch.split(',').map((t) => t.trim()).includes(etag)) {
-    return new Response(null, { status: 304, headers });
-  }
-
-  // The snapshot is ~0.5 MB of JSON; compressing it in the function cuts the
-  // bytes Vercel has to deliver on every page load by roughly 90%.
-  if ((request.headers.get('accept-encoding') || '').includes('gzip')) {
-    const compressed = gzipSync(Buffer.from(body, 'utf8'));
-    headers['Content-Encoding'] = 'gzip';
-    headers['Content-Length'] = String(compressed.length);
-    return new Response(compressed, { status: 200, headers });
-  }
-
-  return new Response(body, { status: 200, headers });
+  snapshotGlobal.__pblSnapshotCache = entry;
+  return sendSnapshot(request, entry);
 }
 
 /** Audit logs have their own endpoint, so the page snapshot never carries them. */
@@ -77,6 +125,12 @@ const TMP_DATA_PATH = '/tmp/pbl_backend_data.json';
 
 export async function GET(request: Request) {
   try {
+    // 0. A snapshot built a moment ago on this instance is reused as-is.
+    // `?fresh=1` (sent after a write or a manual refresh) always rebuilds it.
+    const bypassCache = new URL(request.url).searchParams.get('fresh') === '1';
+    const cached = bypassCache ? null : readSnapshotCache();
+    if (cached) return sendSnapshot(request, cached);
+
     // 1. Optional Prisma-backed read (only when the schema has been deployed there)
     if (process.env.PBL_USE_PRISMA === 'true' && (process.env.TURSO_DATABASE_URL || process.env.DATABASE_URL)) {
       try {
@@ -490,38 +544,63 @@ export async function POST(request: Request) {
       auditLogs: Array.from(auditMap.values()),
     };
 
-    try {
-      fs.writeFileSync(BACKEND_DATA_PATH, JSON.stringify(merged, null, 2), 'utf8');
-    } catch {
+    // Local disk persistence only makes sense outside Vercel. On Vercel the
+    // project folder is read-only and /tmp is per-instance, so writing the whole
+    // dataset there only wastes CPU; the shared database is the source of truth.
+    if (!process.env.VERCEL) {
       try {
-        fs.writeFileSync(TMP_DATA_PATH, JSON.stringify(merged, null, 2), 'utf8');
-      } catch {}
-    }
-
-    // Persist all submissions and dynamic store to cloud KV for instant multi-device reflection
-    const cloudSaves: Promise<any>[] = [];
-    if (merged.submissions.length > 0) {
-      cloudSaves.push(saveCloudSubmissionsBatch(merged.submissions));
-    }
-
-    const lightweightTeams = merged.teams.map((t: any) => {
-      if (t.researchPaperProofPath && t.researchPaperProofPath.length > 5000) {
-        const { researchPaperProofPath, ...rest } = t;
-        return rest;
+        fs.writeFileSync(BACKEND_DATA_PATH, JSON.stringify(merged, null, 2), 'utf8');
+      } catch {
+        try {
+          fs.writeFileSync(TMP_DATA_PATH, JSON.stringify(merged, null, 2), 'utf8');
+        } catch {}
       }
-      return t;
-    });
+    }
 
-    cloudSaves.push(saveCloudDynamicStore({
-      evaluations: merged.evaluations.slice(0, 500),
-      guideMeetings: merged.guideMeetings.slice(0, 500),
-      teams: lightweightTeams.slice(0, 500),
-      auditLogs: merged.auditLogs.slice(0, 300)
-    }));
+    // Persist only what this request changed to the shared store. Rewriting every
+    // submission and the whole dynamic store on each save cost a lot of CPU and
+    // is unnecessary: the shared store already holds the unchanged records and
+    // merges by id.
+    const cloudSaves: Promise<any>[] = [];
+
+    const changedSubmissions = Array.isArray(payload.submissions)
+      ? payload.submissions.filter((s: any) => s && s.id && !isSubmissionCleared(s, submissionReset))
+      : [];
+    if (changedSubmissions.length > 0) {
+      cloudSaves.push(saveCloudSubmissionsBatch(changedSubmissions));
+    }
+
+    const dynamicChanges: any = {};
+    if (Array.isArray(payload.teams)) {
+      const changedTeams = payload.teams
+        .filter((t: any) => t && t.id)
+        .map((t: any) => {
+          if (t.researchPaperProofPath && t.researchPaperProofPath.length > 5000) {
+            const { researchPaperProofPath, ...rest } = t;
+            return rest;
+          }
+          return t;
+        });
+      if (changedTeams.length > 0) dynamicChanges.teams = changedTeams.slice(0, 500);
+    }
+    if (Array.isArray(payload.evaluations) && payload.evaluations.length > 0) {
+      dynamicChanges.evaluations = payload.evaluations.slice(0, 500);
+    }
+    if (Array.isArray(payload.guideMeetings) && payload.guideMeetings.length > 0) {
+      dynamicChanges.guideMeetings = payload.guideMeetings.slice(0, 500);
+    }
+    if (Array.isArray(payload.auditLogs) && payload.auditLogs.length > 0) {
+      dynamicChanges.auditLogs = payload.auditLogs.slice(0, 300);
+    }
+    if (Object.keys(dynamicChanges).length > 0) {
+      cloudSaves.push(saveCloudDynamicStore(dynamicChanges));
+    }
 
     await Promise.all(cloudSaves).catch((kvErr) => {
       console.warn('Cloud KV persist non-blocking warning:', kvErr);
     });
+
+    clearSnapshotCache();
 
     return NextResponse.json({ success: true, message: 'Backend database synced successfully' });
   } catch (err: any) {

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { store } from '@/lib/data/store';
+import { saveCloudDynamicStore } from '@/lib/data/cloud-sync';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const newEval = store.saveEvaluation(body);
+    // Persist just this evaluation to the shared store.
+    await saveCloudDynamicStore({ evaluations: [newEval] }).catch(() => {});
     return NextResponse.json(newEval, { status: 201 });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });

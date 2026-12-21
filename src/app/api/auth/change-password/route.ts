@@ -70,16 +70,20 @@ export async function POST(request: Request) {
           details: { note: 'Password updated via auth API' }
         });
 
-        // Try writing to BACKEND_DATA_PATH (works on localhost), fallback to TMP_DATA_PATH (works on Vercel)
-        try {
-          fs.writeFileSync(BACKEND_DATA_PATH, JSON.stringify(data, null, 2), 'utf8');
-          persisted = true;
-        } catch {
+        // Try writing to BACKEND_DATA_PATH (works on localhost), fallback to TMP_DATA_PATH.
+        // On Vercel the shared database write below is the durable save, so the
+        // whole-dataset file rewrite is skipped there to save CPU.
+        if (!process.env.VERCEL) {
           try {
-            fs.writeFileSync(TMP_DATA_PATH, JSON.stringify(data, null, 2), 'utf8');
+            fs.writeFileSync(BACKEND_DATA_PATH, JSON.stringify(data, null, 2), 'utf8');
             persisted = true;
-          } catch (tmpErr) {
-            console.error('Failed to write password to /tmp fallback:', tmpErr);
+          } catch {
+            try {
+              fs.writeFileSync(TMP_DATA_PATH, JSON.stringify(data, null, 2), 'utf8');
+              persisted = true;
+            } catch (tmpErr) {
+              console.error('Failed to write password to /tmp fallback:', tmpErr);
+            }
           }
         }
       }

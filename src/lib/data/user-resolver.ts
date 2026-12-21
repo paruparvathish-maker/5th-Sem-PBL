@@ -8,6 +8,10 @@ const BACKEND_DATA_PATH = path.join(process.cwd(), 'backend', 'data.json');
 const TMP_DATA_PATH = '/tmp/pbl_backend_data.json';
 
 function getDiskProfiles(): UserProfile[] {
+  // On Vercel the committed data.json is read-only seed data that the in-memory
+  // store already holds; the shared database is the source of truth. Skipping
+  // the 600 KB disk parse here saves CPU on every lookup.
+  if (process.env.VERCEL) return [];
   try {
     let profiles: UserProfile[] = [];
 
@@ -60,6 +64,9 @@ function getDiskProfiles(): UserProfile[] {
 }
 
 export function persistProfileToDisk(updatedProfile: UserProfile): void {
+  // Writes to the local file are only useful in local development; on Vercel
+  // the shared database (saveCloudCredentials) is the durable store.
+  if (process.env.VERCEL) return;
   try {
     const targetPaths = [BACKEND_DATA_PATH, TMP_DATA_PATH];
     
