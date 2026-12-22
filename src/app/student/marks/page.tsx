@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { store } from '@/lib/data/store';
-import { Award, CheckCircle2, ShieldCheck, UserCheck } from 'lucide-react';
+import { Award, CheckCircle2, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { Evaluation } from '@/lib/types/pbl';
 
 export default function StudentMarksPage() {
@@ -142,8 +142,17 @@ export default function StudentMarksPage() {
 
                   {/* Published Status */}
                   <div className="flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span className="text-xs font-bold text-emerald-700">Published by Faculty</span>
+                    {ev.isLocked ? (
+                      <>
+                        <Lock className="h-4 w-4 text-slate-700" />
+                        <span className="text-xs font-bold text-slate-700">Finalized &amp; Locked by Faculty</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                        <span className="text-xs font-bold text-emerald-700">Published by Faculty</span>
+                      </>
+                    )}
                   </div>
 
                   {/* Privacy Notice */}

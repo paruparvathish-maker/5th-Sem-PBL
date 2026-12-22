@@ -121,6 +121,11 @@ export interface Evaluation {
   maxTotalMarks: number;
   facultyComments: string;
   isPublished: boolean;
+  /** Set when the faculty finalizes and locks their marks. Locked marks cannot be changed. */
+  isLocked?: boolean;
+  lockedAt?: string;
+  lockedBy?: string;
+  lockedByName?: string;
   evaluatedAt: string;
 }
 

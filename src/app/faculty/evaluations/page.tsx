@@ -69,7 +69,16 @@ function FacultyEvaluationsContent() {
   const [overallFeedback, setOverallFeedback] = useState('');
   const [saving, setSaving] = useState(false);
   const [published, setPublished] = useState(false);
+  const [locked, setLocked] = useState(() =>
+    store.hasLockedMarksForFaculty({ id: user.id, email: user.email, name: user.name })
+  );
+  const [locking, setLocking] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const facultyIdentity = useMemo(
+    () => ({ id: user.id, email: user.email, name: user.name }),
+    [user.id, user.email, user.name]
+  );
 
   // Derived values
   const selectedTeam = useMemo(
@@ -94,6 +103,7 @@ function FacultyEvaluationsContent() {
 
       const hasPublished = existingEvals.some((e) => e.isPublished);
       setPublished(hasPublished);
+      setLocked(store.hasLockedMarksForFaculty(facultyIdentity));
 
       if (existingEvals.length > 0 && existingEvals[0]?.facultyComments) {
         setOverallFeedback(existingEvals[0].facultyComments);
@@ -116,13 +126,15 @@ function FacultyEvaluationsContent() {
     } else {
       setStudentScores([]);
       setPublished(false);
+      setLocked(store.hasLockedMarksForFaculty(facultyIdentity));
       setOverallFeedback('');
     }
     setMessage(null);
-  }, [selectedTeamId, selectedDeadlineId, selectedTeam, maxMarks]);
+  }, [selectedTeamId, selectedDeadlineId, selectedTeam, maxMarks, facultyIdentity]);
 
   // --- Score Updates ---
   const updateStudentMarks = (studentId: string, marks: number) => {
+    if (locked) return;
     setStudentScores((prev) =>
       prev.map((s) =>
         s.studentId === studentId
@@ -133,6 +145,7 @@ function FacultyEvaluationsContent() {
   };
 
   const updateStudentComment = (studentId: string, comments: string) => {
+    if (locked) return;
     setStudentScores((prev) =>
       prev.map((s) => (s.studentId === studentId ? { ...s, comments } : s))
     );
@@ -157,6 +170,10 @@ function FacultyEvaluationsContent() {
 
   // --- Save / Publish ---
   const handleSave = (isPublished: boolean) => {
+    if (locked) {
+      setMessage({ type: 'error', text: 'Marks are finalized and locked. They cannot be changed.' });
+      return;
+    }
     if (!validate()) return;
     setSaving(true);
     setMessage(null);
@@ -206,6 +223,56 @@ function FacultyEvaluationsContent() {
     }
   };
 
+  // --- Finalize & Lock All Marks (for every team this faculty grades) ---
+  const handleFinalizeAndLockAll = () => {
+    setMessage(null);
+    const keys = [user.id, user.email, user.name]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((v) => v.trim().toLowerCase());
+    const teamIds = new Set(assignedTeams.map((t) => t.id));
+    const evalsToLock = store.getAllEvaluations().filter((e) => {
+      if (e.isLocked) return false;
+      if (teamIds.has(e.teamId)) return true;
+      return [e.evaluatorId, e.evaluatorName].some(
+        (v) => v && keys.includes(v.trim().toLowerCase())
+      );
+    });
+
+    if (evalsToLock.length === 0) {
+      setMessage({
+        type: 'error',
+        text: 'No saved marks found to finalize. Save or publish marks first.',
+      });
+      return;
+    }
+
+    const teamCount = assignedTeams.length;
+    const ok = window.confirm(
+      `Finalize and lock marks for all ${teamCount} team${teamCount === 1 ? '' : 's'} under your evaluation and grading?\n\n` +
+      'Draft marks will be published to students. After locking, you cannot change any marks or comments.'
+    );
+    if (!ok) return;
+
+    setLocking(true);
+    try {
+      const lockedCount = store.lockFacultyEvaluations(facultyIdentity);
+      const selectedEvals = store.getAllEvaluations().filter(
+        (e) => e.teamId === selectedTeamId && e.deadlineId === selectedDeadlineId
+      );
+      setLocked(true);
+      setPublished(selectedEvals.some((e) => e.isPublished));
+      setMessage({
+        type: 'success',
+        text: `Finalized and locked ${lockedCount} mark record${lockedCount === 1 ? '' : 's'} for all ${teamCount} team${teamCount === 1 ? '' : 's'}. Marks can no longer be changed.`,
+      });
+    } catch (err) {
+      console.error(err);
+      setMessage({ type: 'error', text: 'Failed to finalize and lock marks. Please try again.' });
+    } finally {
+      setLocking(false);
+    }
+  };
+
   return (
     <DashboardLayout>
       <div className="space-y-6">
@@ -220,9 +287,28 @@ function FacultyEvaluationsContent() {
               Individual marks per student for the selected review — {maxMarks} marks for {selectedDeadline?.title || 'this review'}. (4th Sem research papers do not have graded marks).
             </p>
           </div>
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
-            <Lock className="w-4 h-4 text-amber-600" />
-            <span className="text-xs font-bold text-amber-700">5th Sem PBL Grading Only</span>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <div className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200">
+              <Lock className="w-4 h-4 text-amber-600" />
+              <span className="text-xs font-bold text-amber-700">5th Sem PBL Grading Only</span>
+            </div>
+            {locked ? (
+              <span className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold">
+                <Lock className="w-4 h-4 shrink-0" />
+                <span>All Marks Finalized &amp; Locked</span>
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={handleFinalizeAndLockAll}
+                disabled={locking || saving}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+                title="Finalize and lock marks for all teams you evaluate and grade"
+              >
+                <Lock className="w-4 h-4 shrink-0" />
+                <span>{locking ? 'Locking...' : 'Finalize & Lock All Marks'}</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -418,8 +504,9 @@ function FacultyEvaluationsContent() {
                             max={maxMarks}
                             step={1}
                             value={s.marksObtained}
+                            disabled={locked}
                             onChange={(e) => updateStudentMarks(s.studentId, Number(e.target.value))}
-                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                           />
                           <span className="text-xs text-slate-500 font-bold">/ {maxMarks}</span>
                         </div>
@@ -431,9 +518,10 @@ function FacultyEvaluationsContent() {
                         <input
                           type="text"
                           value={s.comments}
+                          disabled={locked}
                           onChange={(e) => updateStudentComment(s.studentId, e.target.value)}
                           placeholder="Optional comment..."
-                          className="w-full mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                          className="w-full mt-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                         />
                       </div>
                     </div>
@@ -449,9 +537,10 @@ function FacultyEvaluationsContent() {
               <textarea
                 rows={3}
                 value={overallFeedback}
-                onChange={(e) => setOverallFeedback(e.target.value)}
+                disabled={locked}
+                onChange={(e) => { if (!locked) setOverallFeedback(e.target.value); }}
                 placeholder="Provide constructive feedback, recommendations for next review..."
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-amber-500 disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
               />
             </div>
 
@@ -475,7 +564,12 @@ function FacultyEvaluationsContent() {
             {/* ── Actions ── */}
             <div className="border-t border-slate-200 bg-slate-50 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="text-xs">
-                {published ? (
+                {locked ? (
+                  <span className="flex items-center gap-1.5 font-bold text-slate-900 bg-slate-200/70 border border-slate-400 px-3.5 py-1.5 rounded-xl">
+                    <Lock className="w-4 h-4 shrink-0" />
+                    <span>Marks are finalized and locked. You cannot change them.</span>
+                  </span>
+                ) : published ? (
                   <span className="flex items-center gap-1.5 font-bold text-emerald-800 bg-emerald-100/70 border border-emerald-300 px-3.5 py-1.5 rounded-xl">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>Marks are currently Published. You can modify scores above and click "Update & Republish Marks".</span>
@@ -492,7 +586,7 @@ function FacultyEvaluationsContent() {
                 <button
                   type="button"
                   onClick={() => handleSave(false)}
-                  disabled={saving}
+                  disabled={saving || locked}
                   className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 text-sm font-bold hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed shadow-sm"
                 >
                   <Save className="w-4 h-4" />
@@ -502,7 +596,7 @@ function FacultyEvaluationsContent() {
                 <button
                   type="button"
                   onClick={() => handleSave(true)}
-                  disabled={saving}
+                  disabled={saving || locked}
                   className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-bold shadow-lg shadow-amber-600/30 disabled:opacity-50 disabled:cursor-not-allowed transition"
                 >
                   <Send className="w-4 h-4" />

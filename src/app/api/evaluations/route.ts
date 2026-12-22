@@ -32,6 +32,7 @@ export async function POST(request: Request) {
     await saveCloudDynamicStore({ evaluations: [newEval] }).catch(() => {});
     return NextResponse.json(newEval, { status: 201 });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const locked = /locked/i.test(error?.message || '');
+    return NextResponse.json({ error: error.message }, { status: locked ? 423 : 500 });
   }
 }

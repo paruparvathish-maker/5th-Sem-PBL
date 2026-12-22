@@ -170,6 +170,10 @@ export function applyCloudSnapshot(local: LocalState, cloud: CloudTables): Local
       maxTotalMarks: e.max_total_marks,
       facultyComments: e.faculty_comments || '',
       isPublished: e.is_published,
+      isLocked: e.is_locked,
+      lockedAt: e.locked_at,
+      lockedBy: e.locked_by,
+      lockedByName: e.locked_by_name,
       evaluatedAt: e.evaluated_at,
     } as Evaluation);
   });

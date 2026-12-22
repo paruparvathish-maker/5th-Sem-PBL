@@ -140,7 +140,10 @@ function mergeById(existing: any[] | undefined, incoming: any[] | undefined): an
   (existing || []).forEach((r) => r && r.id && map.set(r.id, r));
   (incoming || []).forEach((r) => {
     if (!r || !r.id) return;
-    map.set(r.id, { ...(map.get(r.id) || {}), ...r });
+    const current = map.get(r.id) || {};
+    // Locked marks are final: a stale copy must never overwrite them.
+    if (current.isLocked) return;
+    map.set(r.id, { ...current, ...r });
   });
   return Array.from(map.values());
 }

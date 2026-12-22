@@ -1137,7 +1137,10 @@ class PBLStore {
           const incomingEvalMap = new Map<string, Evaluation>(data.evaluations.map((e: Evaluation) => [e.id, e]));
           this.evaluations = this.evaluations.map(localEval => {
             const incoming = incomingEvalMap.get(localEval.id);
-            return incoming || localEval;
+            if (!incoming) return localEval;
+            // Locked marks are final: a stale copy must never replace them.
+            if (localEval.isLocked) return localEval;
+            return incoming;
           });
           data.evaluations.forEach((e: Evaluation) => {
             if (!this.evaluations.some(local => local.id === e.id)) {
@@ -2042,12 +2045,91 @@ class PBLStore {
     });
   }
 
+  /** Lowercase identifiers (id, email, name) that can refer to one faculty member. */
+  private facultyMatchKeys(faculty: { id?: string; email?: string; name?: string }): string[] {
+    return Array.from(new Set(
+      [faculty.id, faculty.email, faculty.name]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .map(v => v.trim().toLowerCase())
+    ));
+  }
+
+  /** True when the evaluation belongs to this faculty: they made it, or they guide that team. */
+  private evaluationBelongsToFaculty(e: Evaluation, keys: string[]): boolean {
+    if (!keys.length) return false;
+    const own = [e.evaluatorId, e.evaluatorName].some(v => v && keys.includes(v.trim().toLowerCase()));
+    if (own) return true;
+    const team = this.teams.find(t => t.id === e.teamId);
+    return Boolean(team && [team.guideId, team.guideEmail, team.guideName].some(v => v && keys.includes(v.trim().toLowerCase())));
+  }
+
+  /** True after the faculty has finalized and locked their marks. */
+  public hasLockedMarksForFaculty(faculty: { id?: string; email?: string; name?: string }): boolean {
+    const keys = this.facultyMatchKeys(faculty);
+    if (!keys.length) return false;
+    return this.evaluations.some(e => e.isLocked && this.evaluationBelongsToFaculty(e, keys));
+  }
+
+  /**
+   * Finalizes and locks all marks of this faculty across every team they grade.
+   * Drafts become published, and locked marks can no longer be changed.
+   * Returns the number of evaluations that were locked.
+   */
+  public lockFacultyEvaluations(faculty: { id?: string; email?: string; name?: string }): number {
+    const keys = this.facultyMatchKeys(faculty);
+    if (!keys.length) return 0;
+    const guideIdentifier = faculty.id || faculty.email || faculty.name || '';
+    const teamIds = new Set(
+      this.getTeamsByGuideId(guideIdentifier)
+        .filter(t => (t.semester || 5) === 5)
+        .map(t => t.id)
+    );
+    const now = new Date().toISOString();
+    let lockedCount = 0;
+
+    this.evaluations = this.evaluations.map(e => {
+      if (e.isLocked) return e;
+      if (!teamIds.has(e.teamId) && !this.evaluationBelongsToFaculty(e, keys)) return e;
+      lockedCount += 1;
+      return {
+        ...e,
+        isPublished: true,
+        isLocked: true,
+        lockedAt: now,
+        lockedBy: faculty.id || faculty.email || '',
+        lockedByName: faculty.name || '',
+      };
+    });
+
+    if (lockedCount > 0) {
+      this.addAuditLog(
+        faculty.id || 'faculty',
+        faculty.name || 'Faculty',
+        'faculty',
+        'Finalized and Locked Marks',
+        'Evaluation',
+        faculty.id || '',
+        { lockedCount, teamCount: teamIds.size }
+      );
+      this.save();
+    }
+    return lockedCount;
+  }
+
   public saveEvaluation(evalData: Omit<Evaluation, 'id' | 'evaluatedAt'>): Evaluation {
     const existingIdx = this.evaluations.findIndex(e =>
       e.deadlineId === evalData.deadlineId &&
       e.teamId === evalData.teamId &&
       ((evalData.evaluationType === 'team') || (e.studentId === evalData.studentId))
     );
+
+    // Finalized and locked marks can never be changed or extended.
+    if (existingIdx !== -1 && this.evaluations[existingIdx].isLocked) {
+      throw new Error('Marks are finalized and locked. They cannot be changed.');
+    }
+    if (this.hasLockedMarksForFaculty({ id: evalData.evaluatorId, name: evalData.evaluatorName })) {
+      throw new Error('Marks are finalized and locked. They cannot be changed.');
+    }
 
     const updatedObj: Evaluation = {
       ...evalData,

@@ -274,7 +274,13 @@ export async function GET(request: Request) {
       if (cloudDynamic && typeof cloudDynamic === 'object') {
         if (Array.isArray(cloudDynamic.evaluations) && cloudDynamic.evaluations.length > 0) {
           const evalMap = new Map<string, any>((baseData.evaluations || []).map((e: any) => [e.id, e]));
-          cloudDynamic.evaluations.forEach((e: any) => evalMap.set(e.id, { ...(evalMap.get(e.id) || {}), ...e }));
+          cloudDynamic.evaluations.forEach((e: any) => {
+            if (!e || !e.id) return;
+            const existing = evalMap.get(e.id) || {};
+            // Locked marks are final: a stale copy must never overwrite them.
+            if (existing.isLocked) return;
+            evalMap.set(e.id, { ...existing, ...e });
+          });
           baseData.evaluations = Array.from(evalMap.values());
         }
         if (Array.isArray(cloudDynamic.guideMeetings) && cloudDynamic.guideMeetings.length > 0) {
@@ -383,10 +389,11 @@ export async function POST(request: Request) {
     const evalMap = new Map<string, any>((currentData.evaluations || []).map((e: any) => [e.id, e]));
     if (payload.evaluations && Array.isArray(payload.evaluations)) {
       payload.evaluations.forEach((e: any) => {
-        if (e && e.id) {
-          const existing = evalMap.get(e.id);
-          evalMap.set(e.id, { ...existing, ...e });
-        }
+        if (!e || !e.id) return;
+        const existing = evalMap.get(e.id);
+        // Locked marks are final: ignore any later change or unlock attempt.
+        if (existing?.isLocked) return;
+        evalMap.set(e.id, { ...existing, ...e });
       });
     }
 
