@@ -217,6 +217,7 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     students: [
       { usn: '1DT24CS051', name: 'B Raghavendra Kumar' },
       { usn: '1DT24CS012', name: 'Aditya reddy M' },
+      { usn: '1DT25CS400', name: 'A Nagaraja' },
       { usn: '1DT25CS401', name: 'Adarsh G' },
     ]
   },
@@ -230,7 +231,6 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
       { usn: '1DT24CS002', name: 'A SUSHANTH' },
       { usn: '1DT24CS003', name: 'AAMIRA BUSHRA MUKTI' },
       { usn: '1DT24CS017', name: 'AKASH' },
-      { usn: '1DT25CS400', name: 'A Nagaraja' },
     ]
   },
 

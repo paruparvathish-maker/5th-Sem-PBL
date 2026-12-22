@@ -6282,6 +6282,17 @@
           "phone": "9845043074"
         },
         {
+          "id": "stud-1DT25CS400",
+          "email": "1dt25cs400@dsatm.edu.in",
+          "name": "A Nagaraja",
+          "usn": "1DT25CS400",
+          "role": "student",
+          "section": "A",
+          "isFirstLogin": true,
+          "createdAt": "2026-11-11T03:48:26.595Z",
+          "phone": "9845010112"
+        },
+        {
           "id": "stud-1DT25CS401",
           "email": "1dt25cs401@dsatm.edu.in",
           "name": "Adarsh G",
@@ -6341,17 +6352,6 @@
           "isFirstLogin": true,
           "createdAt": "2026-11-11T03:48:26.595Z",
           "phone": "9845043069"
-        },
-        {
-          "id": "stud-1DT25CS400",
-          "email": "1dt25cs400@dsatm.edu.in",
-          "name": "A Nagaraja",
-          "usn": "1DT25CS400",
-          "role": "student",
-          "section": "A",
-          "isFirstLogin": true,
-          "createdAt": "2026-11-11T03:48:26.595Z",
-          "phone": "9845010112"
         }
       ],
       "createdAt": "2026-11-10T14:58:26.247Z",
