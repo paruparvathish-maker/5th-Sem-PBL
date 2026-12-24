@@ -12,6 +12,7 @@ import {
 import { saveFileToIdb } from '../utils/idb-storage';
 import { getIndustryExpertForTeam } from '../auth/roles';
 import { saveCloudSubmission, stripInlineTeamProof, submissionFileUrl } from './cloud-sync';
+import { normalizeEvaluationLock } from './eval-lock';
 import { encodeJsonBody } from '../utils/chunked-upload';
 
 const generateUUID = () => {
@@ -1134,8 +1135,11 @@ class PBLStore {
 
         // Intelligent non-destructive merge for evaluations
         if (data.evaluations && Array.isArray(data.evaluations) && data.evaluations.length > 0) {
-          const incomingEvalMap = new Map<string, Evaluation>(data.evaluations.map((e: Evaluation) => [e.id, e]));
-          this.evaluations = this.evaluations.map(localEval => {
+          const incomingEvalMap = new Map<string, Evaluation>(
+            data.evaluations.map((e: Evaluation) => [e.id, normalizeEvaluationLock(e)])
+          );
+          this.evaluations = this.evaluations.map(localRaw => {
+            const localEval = normalizeEvaluationLock(localRaw);
             const incoming = incomingEvalMap.get(localEval.id);
             if (!incoming) return localEval;
             // Locked marks are final: a stale copy must never replace them.
@@ -1148,7 +1152,8 @@ class PBLStore {
             }
             return incoming;
           });
-          data.evaluations.forEach((e: Evaluation) => {
+          data.evaluations.forEach((raw: Evaluation) => {
+            const e = normalizeEvaluationLock(raw);
             if (!this.evaluations.some(local => local.id === e.id)) {
               this.evaluations.push(e);
             }
@@ -2073,7 +2078,7 @@ class PBLStore {
   public hasLockedMarksForFaculty(faculty: { id?: string; email?: string; name?: string }): boolean {
     const keys = this.facultyMatchKeys(faculty);
     if (!keys.length) return false;
-    return this.evaluations.some(e => e.isLocked && this.evaluationBelongsToFaculty(e, keys));
+    return this.evaluations.some(e => normalizeEvaluationLock(e).isLocked && this.evaluationBelongsToFaculty(e, keys));
   }
 
   /**
@@ -2130,7 +2135,7 @@ class PBLStore {
     );
 
     // Finalized and locked marks can never be changed or extended.
-    if (existingIdx !== -1 && this.evaluations[existingIdx].isLocked) {
+    if (existingIdx !== -1 && normalizeEvaluationLock(this.evaluations[existingIdx]).isLocked) {
       throw new Error('Marks are finalized and locked. They cannot be changed.');
     }
     if (this.hasLockedMarksForFaculty({ id: evalData.evaluatorId, name: evalData.evaluatorName })) {

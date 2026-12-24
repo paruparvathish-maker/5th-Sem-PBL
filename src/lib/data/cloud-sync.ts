@@ -8,6 +8,7 @@
  */
 
 import { readDoc, writeDoc, updateDoc, storageBackend, isDurableStorageConfigured } from './persistence';
+import { normalizeEvaluationLock } from './eval-lock';
 
 const PASSWORDS_KEY = 'pbl_passwords';
 
@@ -137,9 +138,11 @@ function mergeTeamList(existing: any[] | undefined, incoming: any[] | undefined)
 
 function mergeById(existing: any[] | undefined, incoming: any[] | undefined): any[] {
   const map = new Map<string, any>();
-  (existing || []).forEach((r) => r && r.id && map.set(r.id, r));
-  (incoming || []).forEach((r) => {
-    if (!r || !r.id) return;
+  // An unlock recorded after the lock removes the stale lock fields.
+  (existing || []).forEach((r) => r && r.id && map.set(r.id, normalizeEvaluationLock(r)));
+  (incoming || []).forEach((raw) => {
+    if (!raw || !raw.id) return;
+    const r = normalizeEvaluationLock(raw);
     const current = map.get(r.id) || {};
     // Locked marks are final: a stale copy must never overwrite them. Only an
     // unlock recorded after that lock (an administrator action) replaces them.

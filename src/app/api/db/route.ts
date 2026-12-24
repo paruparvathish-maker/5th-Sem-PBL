@@ -13,6 +13,7 @@ import {
   stripInlineTeamProof
 } from '@/lib/data/cloud-sync';
 import { store } from '@/lib/data/store';
+import { normalizeEvaluationLock } from '@/lib/data/eval-lock';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createHash } from 'crypto';
@@ -273,9 +274,12 @@ export async function GET(request: Request) {
       // 4c. Dynamic Store (Evaluations & Guide Meetings)
       if (cloudDynamic && typeof cloudDynamic === 'object') {
         if (Array.isArray(cloudDynamic.evaluations) && cloudDynamic.evaluations.length > 0) {
-          const evalMap = new Map<string, any>((baseData.evaluations || []).map((e: any) => [e.id, e]));
-          cloudDynamic.evaluations.forEach((e: any) => {
-            if (!e || !e.id) return;
+          const evalMap = new Map<string, any>(
+            (baseData.evaluations || []).map((e: any) => [e.id, normalizeEvaluationLock(e)])
+          );
+          cloudDynamic.evaluations.forEach((raw: any) => {
+            if (!raw || !raw.id) return;
+            const e = normalizeEvaluationLock(raw);
             const existing = evalMap.get(e.id) || {};
             // Locked marks are final: a stale copy must never overwrite them.
             // Only an unlock recorded after that lock (administrator action)
@@ -393,10 +397,13 @@ export async function POST(request: Request) {
     }
 
     // 2. Evaluations: Merge by ID
-    const evalMap = new Map<string, any>((currentData.evaluations || []).map((e: any) => [e.id, e]));
+    const evalMap = new Map<string, any>(
+      (currentData.evaluations || []).map((e: any) => [e.id, normalizeEvaluationLock(e)])
+    );
     if (payload.evaluations && Array.isArray(payload.evaluations)) {
-      payload.evaluations.forEach((e: any) => {
-        if (!e || !e.id) return;
+      payload.evaluations.forEach((raw: any) => {
+        if (!raw || !raw.id) return;
+        const e = normalizeEvaluationLock(raw);
         const existing = evalMap.get(e.id);
         // Locked marks are final: ignore any later change, except an unlock
         // recorded after the lock (administrator action). A stale browser copy
