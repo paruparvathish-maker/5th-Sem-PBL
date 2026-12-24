@@ -278,7 +278,14 @@ export async function GET(request: Request) {
             if (!e || !e.id) return;
             const existing = evalMap.get(e.id) || {};
             // Locked marks are final: a stale copy must never overwrite them.
-            if (existing.isLocked) return;
+            // Only an unlock recorded after that lock (administrator action)
+            // replaces the locked copy, and a stale locked copy from a browser
+            // cannot re-lock marks that were unlocked later.
+            const existingLockedAt = existing.lockedAt ? Date.parse(existing.lockedAt) : 0;
+            const incomingUnlockedAt = e.unlockedAt ? Date.parse(e.unlockedAt) : 0;
+            if (existing.isLocked && !(incomingUnlockedAt > existingLockedAt)) return;
+            const existingUnlockedAt = existing.unlockedAt ? Date.parse(existing.unlockedAt) : 0;
+            if (e.isLocked && existingUnlockedAt > 0 && existingUnlockedAt >= (e.lockedAt ? Date.parse(e.lockedAt) : 0)) return;
             evalMap.set(e.id, { ...existing, ...e });
           });
           baseData.evaluations = Array.from(evalMap.values());
@@ -391,8 +398,14 @@ export async function POST(request: Request) {
       payload.evaluations.forEach((e: any) => {
         if (!e || !e.id) return;
         const existing = evalMap.get(e.id);
-        // Locked marks are final: ignore any later change or unlock attempt.
-        if (existing?.isLocked) return;
+        // Locked marks are final: ignore any later change, except an unlock
+        // recorded after the lock (administrator action). A stale browser copy
+        // that still says "locked" cannot re-lock marks unlocked later.
+        const existingLockedAt = existing?.lockedAt ? Date.parse(existing.lockedAt) : 0;
+        const incomingUnlockedAt = e.unlockedAt ? Date.parse(e.unlockedAt) : 0;
+        if (existing?.isLocked && !(incomingUnlockedAt > existingLockedAt)) return;
+        const existingUnlockedAt = existing?.unlockedAt ? Date.parse(existing.unlockedAt) : 0;
+        if (e.isLocked && existingUnlockedAt > 0 && existingUnlockedAt >= (e.lockedAt ? Date.parse(e.lockedAt) : 0)) return;
         evalMap.set(e.id, { ...existing, ...e });
       });
     }

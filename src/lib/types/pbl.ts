@@ -126,6 +126,8 @@ export interface Evaluation {
   lockedAt?: string;
   lockedBy?: string;
   lockedByName?: string;
+  /** Set when the administrator unlocks marks. A later unlock overrides the lock. */
+  unlockedAt?: string;
   evaluatedAt: string;
 }
 

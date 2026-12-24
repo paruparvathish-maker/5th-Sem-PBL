@@ -141,8 +141,13 @@ function mergeById(existing: any[] | undefined, incoming: any[] | undefined): an
   (incoming || []).forEach((r) => {
     if (!r || !r.id) return;
     const current = map.get(r.id) || {};
-    // Locked marks are final: a stale copy must never overwrite them.
-    if (current.isLocked) return;
+    // Locked marks are final: a stale copy must never overwrite them. Only an
+    // unlock recorded after that lock (an administrator action) replaces them.
+    if (current.isLocked && !(timestamp(r.unlockedAt) > timestamp(current.lockedAt))) return;
+    // A browser that still caches the old locked copy must not re-lock marks
+    // that were unlocked after that lock was made.
+    const currentUnlockedAt = timestamp(current.unlockedAt);
+    if (r.isLocked && !current.isLocked && currentUnlockedAt > 0 && currentUnlockedAt >= timestamp(r.lockedAt)) return;
     map.set(r.id, { ...current, ...r });
   });
   return Array.from(map.values());

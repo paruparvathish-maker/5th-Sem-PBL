@@ -1139,7 +1139,13 @@ class PBLStore {
             const incoming = incomingEvalMap.get(localEval.id);
             if (!incoming) return localEval;
             // Locked marks are final: a stale copy must never replace them.
-            if (localEval.isLocked) return localEval;
+            // Only an unlock recorded after that lock (administrator action)
+            // replaces the locked local copy.
+            if (localEval.isLocked) {
+              const incomingUnlockedAt = incoming.unlockedAt ? Date.parse(incoming.unlockedAt) : 0;
+              const localLockedAt = localEval.lockedAt ? Date.parse(localEval.lockedAt) : 0;
+              if (!(incomingUnlockedAt > localLockedAt)) return localEval;
+            }
             return incoming;
           });
           data.evaluations.forEach((e: Evaluation) => {
