@@ -30,7 +30,7 @@ export default function StudentDashboardPage() {
     if (currentTeam) {
       setMeetings(store.getMeetingsForTeam(currentTeam.id));
       setSubmissions(store.getSubmissionsForTeam(currentTeam.id));
-      setPublishedEvaluations(store.getPublishedEvaluationsForStudent(user.id, currentTeam.id, user.usn));
+      setPublishedEvaluations(store.getStudentEvaluations([user.id, user.usn, user.email], true));
     } else {
       setMeetings([]);
       setSubmissions([]);
@@ -182,7 +182,7 @@ export default function StudentDashboardPage() {
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center space-x-2">
                   <Award className="h-5 w-5 text-amber-600" />
-                  <h3 className="font-bold text-slate-800 text-base">Published Evaluation Marks</h3>
+                  <h3 className="font-bold text-slate-800 text-base">Review Evaluation Marks</h3>
                 </div>
                 <Link href="/student/marks" className="text-xs font-bold text-amber-600 hover:text-amber-800 flex items-center space-x-1">
                   <span>Full Scorecard</span>
@@ -200,7 +200,7 @@ export default function StudentDashboardPage() {
                     <div key={ev.id} className="p-4 rounded-xl bg-amber-500/5 border border-amber-500/20">
                       <div className="flex items-center justify-between">
                         <div>
-                          <h4 className="font-bold text-slate-800 text-sm">{ev.deadlineTitle || 'Review Evaluation'}</h4>
+                          <h4 className="font-bold text-slate-800 text-sm">{ev.deadlineTitle || 'Review Evaluation'}{!ev.isPublished && !ev.isLocked ? ' (entered)' : ''}</h4>
                           <p className="text-xs text-slate-500 mt-0.5">Evaluated by {ev.evaluatorName}</p>
                         </div>
                         <div className="text-right">

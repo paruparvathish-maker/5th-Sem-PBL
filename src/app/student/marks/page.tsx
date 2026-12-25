@@ -4,26 +4,51 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { store } from '@/lib/data/store';
-import { Award, CheckCircle2, Lock, ShieldCheck, UserCheck } from 'lucide-react';
+import { Award, CheckCircle2, Clock, Lock, ShieldCheck, UserCheck } from 'lucide-react';
 import { Evaluation } from '@/lib/types/pbl';
+import {
+  PHASE1_CRITERIA,
+  SHEET,
+  SheetMarkMap,
+  criterionForDeadline,
+  criterionForText,
+  phase1Total,
+} from '@/lib/data/evaluation-sheet';
+
+/** Own Phase I marks of one student, mapped to the department sheet columns. */
+function buildPhaseOneMarks(evaluations: Evaluation[]): SheetMarkMap {
+  const marks: SheetMarkMap = {};
+  evaluations.forEach((ev) => {
+    const deadlineColumn = criterionForDeadline({ id: ev.deadlineId, title: ev.deadlineTitle });
+    if (deadlineColumn) {
+      const mark = typeof ev.totalMarks === 'number' ? ev.totalMarks : Number(ev.totalMarks);
+      if (Number.isFinite(mark)) marks[deadlineColumn.key] = mark;
+      return;
+    }
+    (ev.criteriaScores || []).forEach((c) => {
+      const column = criterionForText(c?.criterion);
+      const mark = typeof c?.marksObtained === 'number' ? c.marksObtained : Number(c?.marksObtained);
+      if (column && Number.isFinite(mark)) marks[column.key] = mark;
+    });
+  });
+  return marks;
+}
 
 export default function StudentMarksPage() {
   const { user } = useAuth();
   if (!user) return null;
 
-  const [team, setTeam] = useState(store.getTeamByStudentId(user.id));
+  const studentTokens = [user.id, user.usn, user.email];
+
+  const [team, setTeam] = useState(store.getTeamByStudentId(user.id || user.usn || user.email || ''));
   const [evaluations, setEvaluations] = useState<Evaluation[]>(
-    team ? store.getPublishedEvaluationsForStudent(user.id, team.id, user.usn) : []
+    store.getStudentEvaluations(studentTokens, true)
   );
 
   const loadData = () => {
-    const t = store.getTeamByStudentId(user.id);
+    const t = store.getTeamByStudentId(user.id || user.usn || user.email || '');
     setTeam(t);
-    if (t) {
-      setEvaluations(store.getPublishedEvaluationsForStudent(user.id, t.id, user.usn));
-    } else {
-      setEvaluations([]);
-    }
+    setEvaluations(store.getStudentEvaluations(studentTokens, true));
   };
 
   useEffect(() => {
@@ -31,7 +56,10 @@ export default function StudentMarksPage() {
     store.syncFromSupabase().then(() => {
       loadData();
     });
-  }, [user.id, user.usn]);
+  }, [user.id, user.usn, user.email]);
+
+  const isFifthSem = (team?.semester || 5) === 5;
+  const phaseOne = buildPhaseOneMarks(evaluations);
 
   return (
     <DashboardLayout>
@@ -40,9 +68,9 @@ export default function StudentMarksPage() {
         {/* Header */}
         <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-extrabold text-slate-900">Published Review Marks &amp; Scorecards</h1>
+            <h1 className="text-2xl font-extrabold text-slate-900">Review Marks &amp; Scorecards</h1>
             <p className="text-sm text-slate-600 mt-1">
-              View your officially published review marks provided by your assigned faculty guide.
+              View your review marks entered by your assigned faculty guide.
             </p>
           </div>
           <div className="flex items-center space-x-2 bg-emerald-50 text-emerald-800 px-3 py-1.5 rounded-xl border border-emerald-200 text-xs font-bold">
@@ -51,13 +79,77 @@ export default function StudentMarksPage() {
           </div>
         </div>
 
+        {/* Phase I — Section-wise Marks (department sheet columns) */}
+        {isFifthSem && (
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="bg-gradient-to-r from-slate-900 to-indigo-950 p-6 text-white">
+              <span className="px-2.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                Phase I
+              </span>
+              <h2 className="text-xl font-bold text-white mt-1">{SHEET.phase1Label}</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Your own Phase I marks in the department sheet format
+                {team?.section ? ` • Section ${team.section}` : ''}
+                {team?.teamNumber ? ` • Group ${team.teamNumber}` : ''}
+              </p>
+            </div>
+            <div className="p-6">
+              <div className="rounded-xl border border-slate-200 overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-slate-500 font-semibold bg-slate-50">
+                      {PHASE1_CRITERIA.map((criterion) => (
+                        <th key={criterion.key} className="py-3 px-4">{criterion.label}</th>
+                      ))}
+                      <th className="py-3 px-4">{SHEET.phase1TotalLabel}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="hover:bg-slate-50/50">
+                      {PHASE1_CRITERIA.map((criterion) => {
+                        const mark = phaseOne[criterion.key];
+                        return (
+                          <td key={criterion.key} className="py-3 px-4">
+                            {typeof mark === 'number' ? (
+                              <span className="text-lg font-black text-indigo-600">
+                                {mark}
+                                <span className="text-[11px] text-slate-400 ml-1">/ {criterion.maxMarks}</span>
+                              </span>
+                            ) : (
+                              <span className="text-slate-400 font-semibold">Pending</span>
+                            )}
+                          </td>
+                        );
+                      })}
+                      <td className="py-3 px-4">
+                        {typeof phase1Total(phaseOne) === 'number' ? (
+                          <span className="text-xl font-black text-emerald-700">
+                            {phase1Total(phaseOne)}
+                            <span className="text-[11px] text-slate-400 ml-1">/ {SHEET.phase1TotalMarks}</span>
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 font-semibold">Pending</span>
+                        )}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-[11px] text-slate-500 mt-3">
+                &ldquo;Pending&rdquo; means your faculty guide has not entered that mark yet.
+                Your own marks are shown here. Other students&apos; marks are not visible to you.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* No Marks State */}
         {evaluations.length === 0 ? (
           <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center shadow-sm max-w-lg mx-auto">
             <Award className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-slate-800">No Published Marks Yet</h3>
+            <h3 className="text-lg font-bold text-slate-800">No Marks Entered Yet</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Your faculty guide has not published marks for your team&apos;s reviews yet.
+              Your faculty guide has not entered marks for your reviews yet.
               Check back after your review presentation.
             </p>
           </div>
@@ -147,10 +239,15 @@ export default function StudentMarksPage() {
                         <Lock className="h-4 w-4 text-slate-700" />
                         <span className="text-xs font-bold text-slate-700">Finalized &amp; Locked by Faculty</span>
                       </>
-                    ) : (
+                    ) : ev.isPublished ? (
                       <>
                         <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                         <span className="text-xs font-bold text-emerald-700">Published by Faculty</span>
+                      </>
+                    ) : (
+                      <>
+                        <Clock className="h-4 w-4 text-amber-600" />
+                        <span className="text-xs font-bold text-amber-700">Entered by Faculty</span>
                       </>
                     )}
                   </div>

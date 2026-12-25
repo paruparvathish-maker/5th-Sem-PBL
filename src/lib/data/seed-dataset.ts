@@ -497,8 +497,8 @@ export const RAW_PDF_SEED: RawTeamSeed[] = [
     teamNumber: 'C3',
     section: 'C',
     guideName: 'Mr. Kondeti Dilip Kumar',
-    projectTitle: "crop shield— AI-Powered Crop Health Assistant",
-    projectDescription: "5th Semester PBL Project: crop shield— AI-Powered Crop Health Assistant",
+    projectTitle: "ParkEase: Concurrent Parking Allocation with Slot and Account Constraints",
+    projectDescription: "5th Semester PBL Project: ParkEase: Concurrent Parking Allocation with Slot and Account Constraints",
     students: [
       { usn: '1DT24CS162', name: 'M.Prathyuush Raj' },
       { usn: '1DT24CS145', name: 'M JAGAN MOHAN CHOWDARY' },

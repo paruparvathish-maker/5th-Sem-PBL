@@ -2059,23 +2059,29 @@ class PBLStore {
     return this.evaluations.filter(e => e.teamId === teamId && e.isPublished);
   }
 
-  public getPublishedEvaluationsForStudent(studentIdOrUsn: string, teamId?: string, studentUsn?: string): Evaluation[] {
-    const cleanId = (studentIdOrUsn || '').trim().toLowerCase();
-    const cleanUsn = (studentUsn || '').trim().toLowerCase();
+  /**
+   * Evaluations for one student only. Every token may be a student id, USN or
+   * email. A student never sees a teammate's marks.
+   */
+  public getStudentEvaluations(tokens: Array<string | undefined>, includeUnpublished = false): Evaluation[] {
+    const idSet = new Set(
+      tokens.filter((v): v is string => Boolean(v && v.trim())).map(v => v.trim().toLowerCase())
+    );
+    if (idSet.size === 0) return [];
 
     return this.evaluations.filter(e => {
-      if (!e.isPublished) return false;
-      const evalStudentId = (e.studentId || '').trim().toLowerCase();
-      const evalStudentUsn = (e.studentUsn || '').trim().toLowerCase();
-
-      // STRICT PRIVACY: Match only the specific student's own ID or USN.
-      // NEVER match by teamId so a student never sees any teammate's marks.
-      const isMatch = (
-        (evalStudentId && (evalStudentId === cleanId || (cleanUsn && evalStudentId === cleanUsn))) ||
-        (evalStudentUsn && (evalStudentUsn === cleanId || (cleanUsn && evalStudentUsn === cleanUsn)))
-      );
-      return isMatch;
+      if (!includeUnpublished && !e.isPublished) return false;
+      const ids = [e.studentId, e.studentUsn]
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .map(v => v.trim().toLowerCase());
+      return ids.some(id => idSet.has(id));
     });
+  }
+
+  public getPublishedEvaluationsForStudent(studentIdOrUsn: string, teamId?: string, studentUsn?: string): Evaluation[] {
+    // STRICT PRIVACY: Match only the specific student's own ID or USN.
+    // NEVER match by teamId so a student never sees any teammate's marks.
+    return this.getStudentEvaluations([studentIdOrUsn, studentUsn], false);
   }
 
   /** Lowercase identifiers (id, email, name) that can refer to one faculty member. */
