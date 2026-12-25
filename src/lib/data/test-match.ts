@@ -5,7 +5,7 @@ const FACULTY_DATA = [
   { name: "Mrs. ARPITHA VASUDEV", mobile: "9742105602", email: "arpithavasudev-cse@dsatm.edu.in" },
   { name: "Mrs. Bhavya V", mobile: "8660728714", email: "bhavya-cse@dsatm.edu.in" },
   { name: "Mr. CHANDRASHEKAR G", mobile: "9632598543", email: "chandrashekar-cse@dsatm.edu.in" },
-  { name: "Dr. NANDINI C", mobile: "9972634890", email: "vp@dsatm.edu.in" },
+  { name: "Dr. NANDINI C", mobile: "9972634890", email: "hodcse@dsatm.edu.in" },
   { name: "Mrs. DIVYA H N", mobile: "8722073156", email: "divyahn-cse@dsatm.edu.in" },
   { name: "Mrs. DEEPASHREE K", mobile: "8792822966", email: "deepashree-cse@dsatm.edu.in" },
   { name: "Ms. DEEPTHI R", mobile: "8197323812", email: "deepthi-cse@dsatm.edu.in" },

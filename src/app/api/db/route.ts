@@ -455,11 +455,11 @@ export async function POST(request: Request) {
             p.isFirstLogin = false;
           }
 
-          // Strict institutional guard: Vice Principal & HOD Dr. C Nandini email is vp@dsatm.edu.in with admin role
-          if (p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || (p.role === 'admin' && p.email === 'vp@dsatm.edu.in')) {
+          // Strict institutional guard: Vice Principal & HOD Dr. C Nandini email is hodcse@dsatm.edu.in with admin role
+          if (p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || p.email === 'hodcse@dsatm.edu.in' || (p.role === 'admin' && p.email === 'vp@dsatm.edu.in')) {
             p.id = 'admin-hod';
             p.role = 'admin';
-            p.email = 'vp@dsatm.edu.in';
+            p.email = 'hodcse@dsatm.edu.in';
             p.name = 'Dr. C Nandini (Vice Principal & HOD)';
             p.isActivated = true;
             p.isFirstLogin = false;
@@ -480,8 +480,8 @@ export async function POST(request: Request) {
               name: (p.id === 'admin-hod' || p.email === 'vp@dsatm.edu.in') ? 'Dr. C Nandini (Vice Principal & HOD)' : (p.name || existing.name),
               email: (p.id === 'fac-18' || (p.name && p.name.toLowerCase().includes('megha d')))
                 ? 'megha-cse@dsatm.edu.in'
-                : (p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in')
-                ? 'vp@dsatm.edu.in'
+                : (p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || p.email === 'hodcse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in')
+                ? 'hodcse@dsatm.edu.in'
                 : (p.email || existing.email),
               password: finalPass,
               isFirstLogin: finalIsFirstLogin,
@@ -509,9 +509,9 @@ export async function POST(request: Request) {
             t.guideEmail = 'megha-cse@dsatm.edu.in';
           }
 
-          // Strict institutional guard: Dr. C Nandini guide email is vp@dsatm.edu.in
-          if (t.guideEmail === 'hod.cse@dsatm.edu.in' || (t.guideName && t.guideName.toLowerCase().includes('nandini'))) {
-            t.guideEmail = 'vp@dsatm.edu.in';
+          // Strict institutional guard: Dr. C Nandini guide email is hodcse@dsatm.edu.in
+          if (['vp@dsatm.edu.in', 'hod.cse@dsatm.edu.in', 'hodcse@dsatm.edu.in'].includes((t.guideEmail || '').toLowerCase()) || (t.guideName && t.guideName.toLowerCase().includes('nandini'))) {
+            t.guideEmail = 'hodcse@dsatm.edu.in';
             t.guideId = 'admin-hod';
           }
 

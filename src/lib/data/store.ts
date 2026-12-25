@@ -92,6 +92,32 @@ function mergeSeedIndustryExpert(existing: UserProfile, seed: UserProfile): User
   return { ...existing, ...seed };
 }
 
+const NANDINI_GUIDE_EMAIL = 'hodcse@dsatm.edu.in';
+
+/**
+ * Resolves the guide profile for a seeded team. The account of Dr. C Nandini
+ * carries her leadership title ("Vice Principal & HOD"), so the plain seed name
+ * never matches it. Her account owns her teams under the HOD CSE mail
+ * hodcse@dsatm.edu.in.
+ */
+function findGuideProfile(profiles: UserProfile[], guideEmail: string, guideName: string): UserProfile | undefined {
+  const email = (guideEmail || '').trim().toLowerCase();
+  const norm = normalizeName(guideName);
+  const direct = profiles.find(p =>
+    (p.email && p.email.toLowerCase() === email) ||
+    (p.name && normalizeName(p.name) === norm)
+  );
+  if (direct) return direct;
+  if (email === NANDINI_GUIDE_EMAIL || norm === normalizeName('Dr. C Nandini')) {
+    return profiles.find(p =>
+      p.id === 'admin-hod' ||
+      /nandini/i.test(p.name || '') ||
+      (p.email || '').toLowerCase() === NANDINI_GUIDE_EMAIL
+    );
+  }
+  return undefined;
+}
+
 class PBLStore {
   private profiles: UserProfile[] = [];
   private teams: Team[] = [];
@@ -129,12 +155,12 @@ class PBLStore {
             admin.email = 'paruparvathish@gmail.com';
             admin.password = '03May@2002@';
           }
-          const hod = this.profiles.find((p: UserProfile) => p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in');
+          const hod = this.profiles.find((p: UserProfile) => p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || p.email === 'hodcse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in');
           if (hod) {
             hod.id = 'admin-hod';
             hod.role = 'admin';
             hod.name = 'Dr. C Nandini (Vice Principal & HOD)';
-            hod.email = 'vp@dsatm.edu.in';
+            hod.email = 'hodcse@dsatm.edu.in';
             hod.isActivated = true;
             hod.isFirstLogin = false;
             if (!hod.password) hod.password = 'HOD@CSE#2026';
@@ -164,7 +190,7 @@ class PBLStore {
           RAW_PDF_SEED.forEach(seedTeam => {
             const guideEmail = getGuideEmail(seedTeam.guideName);
             const guidePhone = getGuidePhone(seedTeam.guideName);
-            let guideProfile = this.profiles.find(p => p.email.toLowerCase() === guideEmail.toLowerCase());
+            let guideProfile = findGuideProfile(this.profiles, guideEmail, seedTeam.guideName);
             if (!guideProfile) {
               guideProfile = {
                 id: `fac-${this.profiles.filter(p => p.role === 'faculty').length + 1}`,
@@ -216,10 +242,7 @@ class PBLStore {
           RAW_4TH_SEM_SEED.forEach(seedTeam => {
             const guideEmail = getGuideEmail(seedTeam.guideName);
             const guidePhone = getGuidePhone(seedTeam.guideName);
-            let guideProfile = this.profiles.find(p => 
-              (p.email && p.email.toLowerCase() === guideEmail.toLowerCase()) ||
-              (p.name && normalizeName(p.name) === normalizeName(seedTeam.guideName))
-            );
+            let guideProfile = findGuideProfile(this.profiles, guideEmail, seedTeam.guideName);
             if (!guideProfile) {
               guideProfile = {
                 id: `fac-${this.profiles.filter(p => p.role === 'faculty').length + 1}`,
@@ -401,12 +424,12 @@ class PBLStore {
               }
             });
 
-            // Ensure HOD & Vice Principal account is strictly vp@dsatm.edu.in with admin executive access
+            // Ensure HOD & Vice Principal account is strictly hodcse@dsatm.edu.in with admin executive access
             this.profiles.forEach(p => {
-              if (p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || (p.role === 'admin' && p.email === 'vp@dsatm.edu.in')) {
+              if (p.id === 'admin-hod' || p.email === 'hod.cse@dsatm.edu.in' || p.email === 'hodcse@dsatm.edu.in' || (p.role === 'admin' && p.email === 'vp@dsatm.edu.in')) {
                 p.id = 'admin-hod';
                 p.role = 'admin';
-                p.email = 'vp@dsatm.edu.in';
+                p.email = 'hodcse@dsatm.edu.in';
                 p.name = 'Dr. C Nandini (Vice Principal & HOD)';
                 p.isActivated = true;
                 p.isFirstLogin = false;
@@ -442,7 +465,7 @@ class PBLStore {
 
     const hodAdmin: UserProfile = {
       id: 'admin-hod',
-      email: 'vp@dsatm.edu.in',
+      email: 'hodcse@dsatm.edu.in',
       name: 'Dr. C Nandini (Vice Principal & HOD)',
       role: 'admin',
       phone: '9972634890',
@@ -476,6 +499,10 @@ class PBLStore {
     this.profiles.push(adminUser, hodAdmin, principalAdmin, industryAdmin, ...DEFAULT_INDUSTRY_EXPERTS);
 
     const facultyMap = new Map<string, UserProfile>();
+    // Dr. C Nandini's provisioned HOD account is her guide profile, so seeded
+    // teams use it instead of creating a duplicate faculty record.
+    const hodGuide = this.profiles.find(p => p.id === 'admin-hod');
+    if (hodGuide) facultyMap.set(getGuideEmail('Dr. C Nandini'), hodGuide);
 
     RAW_PDF_SEED.forEach((seedTeam, idx) => {
       // Provision Faculty Guide if not present
@@ -1053,10 +1080,7 @@ class PBLStore {
         RAW_4TH_SEM_SEED.forEach(seedTeam => {
           const guideEmail = getGuideEmail(seedTeam.guideName);
           const guidePhone = getGuidePhone(seedTeam.guideName);
-          let guideProfile = this.profiles.find(p => 
-            (p.email && p.email.toLowerCase() === guideEmail.toLowerCase()) ||
-            (p.name && normalizeName(p.name) === normalizeName(seedTeam.guideName))
-          );
+          let guideProfile = findGuideProfile(this.profiles, guideEmail, seedTeam.guideName);
           if (!guideProfile) {
             guideProfile = {
               id: `fac-${this.profiles.filter(p => p.role === 'faculty').length + 1}`,
@@ -1121,10 +1145,7 @@ class PBLStore {
         // Unconditionally synchronize 5th sem guides and allocations
         RAW_PDF_SEED.forEach(seedTeam => {
           const guideEmail = getGuideEmail(seedTeam.guideName);
-          let guideProfile = this.profiles.find(p => 
-            (p.email && p.email.toLowerCase() === guideEmail.toLowerCase()) ||
-            (p.name && normalizeName(p.name) === normalizeName(seedTeam.guideName))
-          );
+          let guideProfile = findGuideProfile(this.profiles, guideEmail, seedTeam.guideName);
           const existing = this.teams.find(t => (t.semester || 5) === 5 && t.teamNumber === seedTeam.teamNumber && t.section === seedTeam.section);
           if (existing && guideProfile) {
             existing.guideName = seedTeam.guideName;
@@ -1413,9 +1434,10 @@ class PBLStore {
       clean.includes('nandini') ||
       ['hod', 'hodcse', 'hod_cse', 'hod cse', 'vp', 'viceprincipal', 'vice principal', 'vice-principal'].includes(clean) ||
       clean === 'hod.cse@dsatm.edu.in' ||
+      clean === 'hodcse@dsatm.edu.in' ||
       clean === 'vp@dsatm.edu.in'
     ) {
-      return this.profiles.find(p => p.id === 'admin-hod' || (p.role === 'admin' && (p.email === 'vp@dsatm.edu.in' || p.email === 'hod.cse@dsatm.edu.in')) || p.email === 'vp@dsatm.edu.in');
+      return this.profiles.find(p => p.id === 'admin-hod' || (p.role === 'admin' && (p.email === 'hodcse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in' || p.email === 'hod.cse@dsatm.edu.in')) || p.email === 'hodcse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in');
     }
     if (
       clean.includes('ravishankar') ||
@@ -1516,7 +1538,7 @@ class PBLStore {
 
     // 3. Predefined Leadership Accounts
     if (user.role === 'admin') {
-      if (user.id === 'admin-hod' || user.email?.toLowerCase() === 'hod.cse@dsatm.edu.in' || user.email?.toLowerCase() === 'vp@dsatm.edu.in') {
+      if (user.id === 'admin-hod' || user.email?.toLowerCase() === 'hod.cse@dsatm.edu.in' || user.email?.toLowerCase() === 'hodcse@dsatm.edu.in' || user.email?.toLowerCase() === 'vp@dsatm.edu.in') {
         return cleanPass === 'HOD@CSE#2026' || cleanPass === 'VP@DSATM#2026' || cleanPass === '9972634890' || cleanPass === (user.password || '');
       }
       if (user.id === 'admin-principal' || user.email?.toLowerCase() === 'principal@dsatm.edu.in') {

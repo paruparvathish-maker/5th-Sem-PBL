@@ -15,7 +15,7 @@
     },
     {
       "id": "admin-hod",
-      "email": "vp@dsatm.edu.in",
+      "email": "hodcse@dsatm.edu.in",
       "name": "Dr. C Nandini (Vice Principal & HOD)",
       "role": "admin",
       "password": "HOD@CSE#2026",
@@ -5525,7 +5525,7 @@
       "projectDescription": "5th Semester PBL Project: Aegis Hazmat — 3D AI Platform for Hazardous Inspection",
       "guideId": "admin-hod",
       "guideName": "Dr. C Nandini",
-      "guideEmail": "vp@dsatm.edu.in",
+      "guideEmail": "hodcse@dsatm.edu.in",
       "members": [
         {
           "id": "stud-1DT24CS039",
@@ -8669,7 +8669,7 @@
       "projectDescription": "5th Semester PBL Project: PreCog — Predictive Cognition Engine for Cyber Threat Forecasting",
       "guideId": "admin-hod",
       "guideName": "Dr. C Nandini",
-      "guideEmail": "vp@dsatm.edu.in",
+      "guideEmail": "hodcse@dsatm.edu.in",
       "members": [
         {
           "id": "stud-1DT24CS174",
@@ -12428,7 +12428,7 @@
       "projectDescription": "Research paper work under Dr. C Nandini",
       "guideId": "admin-hod",
       "guideName": "Dr. C Nandini",
-      "guideEmail": "vp@dsatm.edu.in",
+      "guideEmail": "hodcse@dsatm.edu.in",
       "members": [
         {
           "id": "stud-1DT24CS003",
@@ -15226,7 +15226,7 @@
       "projectDescription": "Research paper work under Dr. C Nandini",
       "guideId": "admin-hod",
       "guideName": "Dr. C Nandini",
-      "guideEmail": "vp@dsatm.edu.in",
+      "guideEmail": "hodcse@dsatm.edu.in",
       "members": [
         {
           "id": "stud-1DT24CS178",

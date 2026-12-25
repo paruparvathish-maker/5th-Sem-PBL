@@ -27,6 +27,7 @@ export function isExecutiveViewer(user?: { id?: string; email?: string; role?: s
     id.startsWith('industry-') ||
     email === 'vp@dsatm.edu.in' ||
     email === 'hod.cse@dsatm.edu.in' ||
+    email === 'hodcse@dsatm.edu.in' ||
     email === 'principal@dsatm.edu.in' ||
     email.startsWith('vp@') ||
     email.includes('industry') ||
@@ -150,7 +151,7 @@ const SUPERVISOR_IDENTITIES: SupervisorIdentity[] = [
   {
     id: 'admin-hod',
     designations: ['cnandini', 'drcnandini', 'nandini', 'nandinic', 'drnandinic'],
-    emails: ['vp@dsatm.edu.in', 'hod.cse@dsatm.edu.in'],
+    emails: ['hodcse@dsatm.edu.in', 'vp@dsatm.edu.in', 'hod.cse@dsatm.edu.in'],
     phones: ['9972634890']
   },
   {

@@ -26,7 +26,7 @@ function verifyPassword(user: any, inputPass: string): boolean {
 
   // 3. Official Leadership & Industry Admin Accounts
   if (user.role === 'admin') {
-    if (user.id === 'admin-hod' || user.email?.toLowerCase() === 'hod.cse@dsatm.edu.in' || user.email?.toLowerCase() === 'vp@dsatm.edu.in') {
+    if (user.id === 'admin-hod' || user.email?.toLowerCase() === 'hod.cse@dsatm.edu.in' || user.email?.toLowerCase() === 'hodcse@dsatm.edu.in' || user.email?.toLowerCase() === 'vp@dsatm.edu.in') {
       return cleanInput === 'HOD@CSE#2026' || cleanInput === 'VP@DSATM#2026' || cleanInput === '9972634890' || cleanInput === (user.password || '');
     }
     if (user.id === 'admin-principal' || user.email?.toLowerCase() === 'principal@dsatm.edu.in') {
@@ -191,9 +191,10 @@ export async function POST(request: Request) {
       cleanId.includes('nandini') ||
       ['hod', 'hodcse', 'hod_cse', 'hod cse', 'vp', 'viceprincipal', 'vice principal', 'vice-principal'].includes(cleanId) ||
       cleanId === 'hod.cse@dsatm.edu.in' ||
+      cleanId === 'hodcse@dsatm.edu.in' ||
       cleanId === 'vp@dsatm.edu.in'
     ) {
-      user = profiles.find((p: any) => p.id === 'admin-hod' || (p.role === 'admin' && (p.email === 'vp@dsatm.edu.in' || p.email === 'hod.cse@dsatm.edu.in')) || p.email === 'vp@dsatm.edu.in');
+      user = profiles.find((p: any) => p.id === 'admin-hod' || (p.role === 'admin' && (p.email === 'hodcse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in' || p.email === 'hod.cse@dsatm.edu.in')) || p.email === 'hodcse@dsatm.edu.in' || p.email === 'vp@dsatm.edu.in');
     } else if (
       cleanId.includes('ravishankar') ||
       cleanId.includes('principal') ||
