@@ -128,6 +128,11 @@ export interface Evaluation {
   lockedByName?: string;
   /** Set when the administrator unlocks marks. A later unlock overrides the lock. */
   unlockedAt?: string;
+  /**
+   * Confidential Phase 2 marks entered by an industry expert. Visible only to
+   * the main administrator; hidden from students and faculty guides.
+   */
+  isAdminOnly?: boolean;
   evaluatedAt: string;
 }
 

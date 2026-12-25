@@ -11,6 +11,7 @@ import {
 } from './milestones';
 import { saveFileToIdb } from '../utils/idb-storage';
 import { getIndustryExpertForTeam } from '../auth/roles';
+import { DEFAULT_INDUSTRY_PASSWORD, isFifthSemIndustryAccount } from '../auth/default-credentials';
 import { saveCloudSubmission, stripInlineTeamProof, submissionFileUrl } from './cloud-sync';
 import { normalizeEvaluationLock } from './eval-lock';
 import { encodeJsonBody } from '../utils/chunked-upload';
@@ -52,7 +53,7 @@ export const DEFAULT_INDUSTRY_EXPERTS: UserProfile[] = [
     name: 'Mr. Raja Shekhar',
     role: 'admin',
     phone: '9964222260',
-    password: '9964222260',
+    password: 'student',
     isFirstLogin: false,
     createdAt: '2026-11-04T00:00:00.000Z'
   },
@@ -62,7 +63,7 @@ export const DEFAULT_INDUSTRY_EXPERTS: UserProfile[] = [
     name: 'Ms. Manasa S',
     role: 'admin',
     phone: '9108932557',
-    password: '9108932557',
+    password: 'student',
     isFirstLogin: false,
     createdAt: '2026-11-04T00:00:00.000Z'
   },
@@ -72,7 +73,7 @@ export const DEFAULT_INDUSTRY_EXPERTS: UserProfile[] = [
     name: 'Ms. Harshitha R',
     role: 'admin',
     phone: '9611172433',
-    password: '9611172433',
+    password: 'student',
     isFirstLogin: false,
     createdAt: '2026-11-04T00:00:00.000Z'
   }
@@ -1544,6 +1545,10 @@ class PBLStore {
       if (user.id === 'admin-principal' || user.email?.toLowerCase() === 'principal@dsatm.edu.in') {
         return cleanPass === 'DSATM@PRIN#984' || cleanPass === (user.password || '');
       }
+      // 5th semester industry experts always accept the default password `student`.
+      if (isFifthSemIndustryAccount(user.id)) {
+        return cleanPass === DEFAULT_INDUSTRY_PASSWORD || cleanPass === (user.password || '');
+      }
       if (user.id?.startsWith('industry-') && user.password) {
         return cleanPass === user.password;
       }
@@ -2056,7 +2061,7 @@ class PBLStore {
   public getAllEvaluations(): Evaluation[] { return this.evaluations; }
 
   public getPublishedEvaluationsForTeam(teamId: string): Evaluation[] {
-    return this.evaluations.filter(e => e.teamId === teamId && e.isPublished);
+    return this.evaluations.filter(e => e.teamId === teamId && e.isPublished && !e.isAdminOnly);
   }
 
   /**
@@ -2070,6 +2075,8 @@ class PBLStore {
     if (idSet.size === 0) return [];
 
     return this.evaluations.filter(e => {
+      // Confidential Phase 2 industry marks are for the main administrator only.
+      if (e.isAdminOnly) return false;
       if (!includeUnpublished && !e.isPublished) return false;
       const ids = [e.studentId, e.studentUsn]
         .filter((v): v is string => Boolean(v && v.trim()))
@@ -2093,11 +2100,19 @@ class PBLStore {
     ));
   }
 
+  /** True when the evaluation was written by one of these identity keys. */
+  private evaluationMadeByKeys(e: Evaluation, keys: string[]): boolean {
+    if (!keys.length) return false;
+    return [e.evaluatorId, e.evaluatorName].some(v => v && keys.includes(v.trim().toLowerCase()));
+  }
+
   /** True when the evaluation belongs to this faculty: they made it, or they guide that team. */
   private evaluationBelongsToFaculty(e: Evaluation, keys: string[]): boolean {
     if (!keys.length) return false;
-    const own = [e.evaluatorId, e.evaluatorName].some(v => v && keys.includes(v.trim().toLowerCase()));
-    if (own) return true;
+    // Confidential industry Phase 2 marks belong to their industry expert, never
+    // to the faculty guide of the team, so they never lock or block guide marks.
+    if (e.isAdminOnly) return false;
+    if (this.evaluationMadeByKeys(e, keys)) return true;
     const team = this.teams.find(t => t.id === e.teamId);
     return Boolean(team && [team.guideId, team.guideEmail, team.guideName].some(v => v && keys.includes(v.trim().toLowerCase())));
   }
@@ -2127,7 +2142,7 @@ class PBLStore {
     let lockedCount = 0;
 
     this.evaluations = this.evaluations.map(e => {
-      if (e.isLocked) return e;
+      if (e.isLocked || e.isAdminOnly) return e;
       if (!teamIds.has(e.teamId) && !this.evaluationBelongsToFaculty(e, keys)) return e;
       lockedCount += 1;
       return {
@@ -2166,7 +2181,16 @@ class PBLStore {
     if (existingIdx !== -1 && normalizeEvaluationLock(this.evaluations[existingIdx]).isLocked) {
       throw new Error('Marks are finalized and locked. They cannot be changed.');
     }
-    if (this.hasLockedMarksForFaculty({ id: evalData.evaluatorId, name: evalData.evaluatorName })) {
+    if (evalData.isAdminOnly) {
+      // Industry Phase 2 marks lock per team for that industry expert only.
+      const keys = this.facultyMatchKeys({ id: evalData.evaluatorId, name: evalData.evaluatorName });
+      const teamLocked = this.evaluations.some(
+        e => e.isAdminOnly && e.teamId === evalData.teamId && this.evaluationMadeByKeys(e, keys) && normalizeEvaluationLock(e).isLocked
+      );
+      if (teamLocked) {
+        throw new Error('Marks are finalized and locked. They cannot be changed.');
+      }
+    } else if (this.hasLockedMarksForFaculty({ id: evalData.evaluatorId, name: evalData.evaluatorName })) {
       throw new Error('Marks are finalized and locked. They cannot be changed.');
     }
 
@@ -2185,6 +2209,59 @@ class PBLStore {
     this.addAuditLog(evalData.evaluatorId, evalData.evaluatorName || 'Faculty', 'faculty', 'Saved Evaluation', 'Evaluation', updatedObj.id, { teamId: evalData.teamId, totalMarks: evalData.totalMarks });
     this.save();
     return updatedObj;
+  }
+
+  /** Confidential Phase 2 marks entered by industry experts. */
+  public getPhase2Evaluations(teamId?: string): Evaluation[] {
+    return this.evaluations.filter(e => e.isAdminOnly && (!teamId || e.teamId === teamId));
+  }
+
+  /** True after this industry expert finalized and locked their Phase 2 marks for the team. */
+  public isPhase2LockedForTeam(evaluator: { id?: string; email?: string; name?: string }, teamId: string): boolean {
+    const keys = this.facultyMatchKeys(evaluator);
+    if (!keys.length || !teamId) return false;
+    return this.evaluations.some(
+      e => e.isAdminOnly && e.teamId === teamId && this.evaluationMadeByKeys(e, keys) && normalizeEvaluationLock(e).isLocked
+    );
+  }
+
+  /**
+   * Finalizes and locks this expert's Phase 2 marks for one team. Locked marks
+   * stay hidden from students and faculty and can no longer be changed.
+   */
+  public lockPhase2EvaluationsForTeam(evaluator: { id?: string; email?: string; name?: string }, teamId: string): number {
+    const keys = this.facultyMatchKeys(evaluator);
+    if (!keys.length || !teamId) return 0;
+    const now = new Date().toISOString();
+    let lockedCount = 0;
+
+    this.evaluations = this.evaluations.map(e => {
+      if (!e.isAdminOnly || e.teamId !== teamId || e.isLocked) return e;
+      if (!this.evaluationMadeByKeys(e, keys)) return e;
+      lockedCount += 1;
+      return {
+        ...e,
+        isPublished: false,
+        isLocked: true,
+        lockedAt: now,
+        lockedBy: evaluator.id || evaluator.email || '',
+        lockedByName: evaluator.name || '',
+      };
+    });
+
+    if (lockedCount > 0) {
+      this.addAuditLog(
+        evaluator.id || 'industry',
+        evaluator.name || 'Industry Expert',
+        'admin',
+        'Finalized and Locked Phase 2 Marks',
+        'Evaluation',
+        evaluator.id || '',
+        { lockedCount, teamId }
+      );
+      this.save();
+    }
+    return lockedCount;
   }
 
   // --- Guide Meetings ---

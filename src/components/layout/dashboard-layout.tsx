@@ -76,12 +76,16 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     // Executive Leadership (HOD, Principal, Industry Expert) - Read-only view for 4th Sem papers & 5th Sem projects only
     { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
     { label: '4th & 5th Sem Projects', href: '/admin/teams', icon: GraduationCap },
+    ...(industryAccess.isIndustry && industryAccess.allowedSemesters.includes(5)
+      ? [{ label: 'Phase 2 Marks', href: '/admin/phase2-marks', icon: Award }]
+      : []),
   ] : [
     // Main Admin - Full administrative control
     { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
     { label: 'Student Management', href: '/admin/students', icon: Users },
     { label: 'Faculty Allocation', href: '/admin/faculty', icon: BookOpen },
     { label: 'Team Management', href: '/admin/teams', icon: GraduationCap },
+    { label: 'Phase 2 Marks', href: '/admin/phase2-marks', icon: Award },
     { label: 'Deadline Config', href: '/admin/deadlines', icon: Calendar },
     { label: 'Excel Import Module', href: '/admin/import', icon: FileSpreadsheet },
     { label: 'Audit Trail Logs', href: '/admin/audit-logs', icon: History },

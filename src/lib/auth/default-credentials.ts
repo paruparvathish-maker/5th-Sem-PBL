@@ -22,3 +22,26 @@ export function isDefaultFacultyCredential(user: CredentialHolder, password: str
   if (!expected || password === undefined) return false;
   return password.trim() === expected;
 }
+
+/**
+ * 5th semester industry expert accounts. Each expert signs in with the short
+ * username below and the shared default password `student`, then enters
+ * Phase 2 marks for the sections mapped to that expert.
+ */
+export const DEFAULT_INDUSTRY_PASSWORD = 'student';
+
+export const FIFTH_SEM_INDUSTRY_USERNAMES: Record<string, string> = {
+  'industry-manasa': 'manasa',
+  'industry-rajashekhar': 'rajashekara',
+  'industry-harshitha': 'harshitha',
+};
+
+export function isFifthSemIndustryAccount(userId?: string): boolean {
+  return Boolean(userId && FIFTH_SEM_INDUSTRY_USERNAMES[userId]);
+}
+
+export function isDefaultIndustryCredential(user: { id?: string } | null | undefined, password: string | undefined): boolean {
+  if (!user || !isFifthSemIndustryAccount(user.id)) return false;
+  if (password === undefined) return false;
+  return password.trim() === DEFAULT_INDUSTRY_PASSWORD;
+}

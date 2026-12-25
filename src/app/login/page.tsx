@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { store } from '@/lib/data/store';
 import { GraduationCap, ShieldCheck, UserCheck, Lock, Mail, User, AlertCircle, ArrowRight, Eye, EyeOff, KeyRound, UserPlus } from 'lucide-react';
 import { UserRole } from '@/lib/types/pbl';
+import { getIndustryPersonAccess } from '@/lib/auth/roles';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -60,7 +61,14 @@ export default function LoginPage() {
     } else {
       if (res.user?.role === 'student') router.push('/student/dashboard');
       else if (res.user?.role === 'faculty') router.push('/faculty/dashboard');
-      else router.push('/admin/dashboard');
+      else {
+        const industryAccess = getIndustryPersonAccess(res.user);
+        if (industryAccess.isIndustry && industryAccess.allowedSemesters.includes(5)) {
+          router.push('/admin/phase2-marks');
+        } else {
+          router.push('/admin/dashboard');
+        }
+      }
     }
   };
 

@@ -1,7 +1,12 @@
 import { NextResponse } from 'next/server';
 import { store } from '@/lib/data/store';
 import { fetchCloudCredentials } from '@/lib/data/cloud-sync';
-import { getDefaultFacultyPassword, isDefaultFacultyCredential } from '@/lib/auth/default-credentials';
+import {
+  DEFAULT_INDUSTRY_PASSWORD,
+  getDefaultFacultyPassword,
+  isDefaultFacultyCredential,
+  isFifthSemIndustryAccount,
+} from '@/lib/auth/default-credentials';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -31,6 +36,10 @@ function verifyPassword(user: any, inputPass: string): boolean {
     }
     if (user.id === 'admin-principal' || user.email?.toLowerCase() === 'principal@dsatm.edu.in') {
       return cleanInput === 'DSATM@PRIN#984' || cleanInput === (user.password || '');
+    }
+    // 5th semester industry experts always accept the default password `student`.
+    if (isFifthSemIndustryAccount(user.id)) {
+      return cleanInput === DEFAULT_INDUSTRY_PASSWORD || cleanInput === (user.password || '');
     }
     if (user.id?.startsWith('industry-') && user.password) {
       return cleanInput === user.password;

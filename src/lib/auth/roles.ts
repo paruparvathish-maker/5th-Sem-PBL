@@ -61,7 +61,16 @@ export function getIndustryPersonAccess(user?: { id?: string; email?: string; na
   const name = (user.name || '').toLowerCase().trim();
   const phone = (user.phone || '').replace(/\D/g, '');
 
-  if (id === 'industry-girish' || email.includes('girish') || name.includes('girish') || phone === '9986765626') {
+  // Name and email keywords only identify an industry account when the
+  // account itself is an industry account. A faculty member who shares a name
+  // (for example Mrs. Manasa Sandeep, manasa-cs@dsatm.edu.in) is never mapped
+  // to an industry expert scope.
+  const isIndustryAccount =
+    id.startsWith('industry-') ||
+    id === 'admin-industry' ||
+    email.includes('industry');
+
+  if (id === 'industry-girish' || (isIndustryAccount && (email.includes('girish') || name.includes('girish'))) || phone === '9986765626') {
     return {
       isIndustry: true,
       industryName: 'Mr. Girish',
@@ -71,7 +80,7 @@ export function getIndustryPersonAccess(user?: { id?: string; email?: string; na
     };
   }
 
-  if (id === 'industry-raghu' || email.includes('raghu') || name.includes('raghu') || phone === '8123573747') {
+  if (id === 'industry-raghu' || (isIndustryAccount && (email.includes('raghu') || name.includes('raghu'))) || phone === '8123573747') {
     return {
       isIndustry: true,
       industryName: 'Mr. Raghu',
@@ -81,7 +90,7 @@ export function getIndustryPersonAccess(user?: { id?: string; email?: string; na
     };
   }
 
-  if (id === 'industry-rajashekhar' || email.includes('rajashekhar') || email.includes('raja') || name.includes('raja') || phone === '9964222260') {
+  if (id === 'industry-rajashekhar' || (isIndustryAccount && (email.includes('rajashekhar') || email.includes('raja') || name.includes('raja') || name.includes('shekhar'))) || phone === '9964222260') {
     return {
       isIndustry: true,
       industryName: 'Mr. Raja Shekhar',
@@ -91,7 +100,7 @@ export function getIndustryPersonAccess(user?: { id?: string; email?: string; na
     };
   }
 
-  if (id === 'industry-manasa' || email.includes('manasa') || name.includes('manasa') || phone === '9108932557') {
+  if (id === 'industry-manasa' || (isIndustryAccount && (email.includes('manasa') || name.includes('manasa'))) || phone === '9108932557') {
     return {
       isIndustry: true,
       industryName: 'Ms. Manasa S',
@@ -101,7 +110,7 @@ export function getIndustryPersonAccess(user?: { id?: string; email?: string; na
     };
   }
 
-  if (id === 'industry-harshitha' || email.includes('harshitha') || name.includes('harshitha') || phone === '9611172433') {
+  if (id === 'industry-harshitha' || (isIndustryAccount && (email.includes('harshitha') || name.includes('harshitha'))) || phone === '9611172433') {
     return {
       isIndustry: true,
       industryName: 'Ms. Harshitha R',

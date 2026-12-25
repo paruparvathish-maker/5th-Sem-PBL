@@ -5139,7 +5139,7 @@
       "name": "Mr. Raja Shekhar",
       "role": "admin",
       "phone": "9964222260",
-      "password": "9964222260",
+      "password": "student",
       "isFirstLogin": false,
       "createdAt": "2026-11-04T00:00:00.000Z",
       "passwordUpdatedAt": "2026-11-11T03:48:34.329Z"
@@ -5150,7 +5150,7 @@
       "name": "Ms. Manasa S",
       "role": "admin",
       "phone": "9108932557",
-      "password": "9108932557",
+      "password": "student",
       "isFirstLogin": false,
       "createdAt": "2026-11-04T00:00:00.000Z",
       "passwordUpdatedAt": "2026-11-11T03:48:34.329Z"
@@ -5161,7 +5161,7 @@
       "name": "Ms. Harshitha R",
       "role": "admin",
       "phone": "9611172433",
-      "password": "9611172433",
+      "password": "student",
       "isFirstLogin": false,
       "createdAt": "2026-11-04T00:00:00.000Z",
       "passwordUpdatedAt": "2026-11-11T03:48:34.329Z"

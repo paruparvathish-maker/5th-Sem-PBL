@@ -63,6 +63,10 @@ export const PHASE2_CRITERIA: SheetCriterion[] = [
 
 export const SHEET_CRITERIA: SheetCriterion[] = [...PHASE1_CRITERIA, ...PHASE2_CRITERIA];
 
+/** Milestone that stores the Phase 2 marks entered by industry experts. */
+export const PHASE2_INDUSTRY_DEADLINE_ID = 'dl-phase2-industry';
+export const PHASE2_INDUSTRY_DEADLINE_TITLE = 'Phase 2 Evaluation (Industry Expert)';
+
 export type SheetMarkMap = Partial<Record<SheetCriterionKey, number | null>>;
 
 const SECOND_REVIEW_PATTERN = /2nd\s*review|second\s*review|review\s*[-#]?\s*2\b/i;
@@ -89,6 +93,14 @@ export function criterionByKey(key: SheetCriterionKey): SheetCriterion {
 export function criterionForText(text: string | undefined | null): SheetCriterion | null {
   const value = (text || '').trim();
   if (!value) return null;
+  // Exact department-sheet labels and keys win, so "Report + paper
+  // publication (10)" stays in Phase 2 instead of matching the Phase 1
+  // "Research Paper (20)" keyword.
+  const lower = value.toLowerCase();
+  const exact = SHEET_CRITERIA.find(
+    (criterion) => criterion.label.toLowerCase() === lower || criterion.key.toLowerCase() === lower
+  );
+  if (exact) return exact;
   if (SECOND_REVIEW_PATTERN.test(value)) return criterionByKey('review2');
   if (FIRST_REVIEW_PATTERN.test(value)) return criterionByKey('review1');
   const hit = KEYWORD_MATCHERS.find(([, pattern]) => pattern.test(value));

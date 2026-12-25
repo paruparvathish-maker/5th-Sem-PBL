@@ -17,7 +17,7 @@ export default function FacultyDashboardPage() {
   const [assignedTeams, setAssignedTeams] = React.useState(store.getTeamsByGuideId(user.id || user.email || user.name));
   const [meetings, setMeetings] = React.useState(store.getMeetingsForFaculty(user.id || user.email || user.name));
   const [allSubmissions, setAllSubmissions] = React.useState(store.getSubmissionsForFaculty(user.id || user.email || user.name));
-  const [evaluations, setEvaluations] = React.useState(store.getAllEvaluations());
+  const [evaluations, setEvaluations] = React.useState(store.getAllEvaluations().filter(e => !e.isAdminOnly));
 
   React.useEffect(() => {
     store.syncFromSupabase().then(() => {
@@ -25,7 +25,7 @@ export default function FacultyDashboardPage() {
       setAssignedTeams(teams);
       setMeetings(store.getMeetingsForFaculty(user.id || user.email || user.name));
       setAllSubmissions(store.getSubmissionsForFaculty(user.id || user.email || user.name));
-      setEvaluations(store.getAllEvaluations());
+      setEvaluations(store.getAllEvaluations().filter(e => !e.isAdminOnly));
     });
   }, [user.id, user.email, user.name]);
 

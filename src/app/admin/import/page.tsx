@@ -142,7 +142,8 @@ function SectionMarksDownloadPanel() {
             Demo + Creativity + viva (10), PPT + verbal communication and presentation (10), Report + paper
             publication (10), P2 Total (50) and Total P1+P2 (100). Marks that have not been submitted stay blank,
             and marks already submitted are never changed. New marks published by any faculty guide sync here
-            automatically.
+            automatically. Phase 2 marks entered and locked by the industry experts also appear here for the Main
+            Administrator only.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-semibold text-indigo-200">
             <span className="inline-flex items-center gap-1.5">

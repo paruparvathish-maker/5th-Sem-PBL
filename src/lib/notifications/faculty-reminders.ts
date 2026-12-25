@@ -63,7 +63,8 @@ function mergeRecords<T extends { id?: string }>(base: T[], incoming: T[]): T[] 
 async function loadLiveCollections(): Promise<{ evaluations: Evaluation[]; meetings: GuideMeeting[] }> {
   const cloud = await fetchCloudDynamicStore().catch(() => null);
   return {
-    evaluations: mergeRecords<Evaluation>(store.getAllEvaluations(), Array.isArray(cloud?.evaluations) ? cloud.evaluations : []),
+    evaluations: mergeRecords<Evaluation>(store.getAllEvaluations(), Array.isArray(cloud?.evaluations) ? cloud.evaluations : [])
+      .filter((evaluation) => !evaluation.isAdminOnly),
     meetings: mergeRecords<GuideMeeting>(store.getAllMeetings(), Array.isArray(cloud?.guideMeetings) ? cloud.guideMeetings : []),
   };
 }

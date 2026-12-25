@@ -231,7 +231,7 @@ function FacultyEvaluationsContent() {
       .map((v) => v.trim().toLowerCase());
     const teamIds = new Set(assignedTeams.map((t) => t.id));
     const evalsToLock = store.getAllEvaluations().filter((e) => {
-      if (e.isLocked) return false;
+      if (e.isLocked || e.isAdminOnly) return false;
       if (teamIds.has(e.teamId)) return true;
       return [e.evaluatorId, e.evaluatorName].some(
         (v) => v && keys.includes(v.trim().toLowerCase())

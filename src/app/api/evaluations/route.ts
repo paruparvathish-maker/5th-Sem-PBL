@@ -10,7 +10,9 @@ export async function GET(request: Request) {
     const teamId = searchParams.get('team_id');
     const studentId = searchParams.get('student_id');
 
-    let evals = store.getAllEvaluations();
+    // Confidential Phase 2 marks entered by industry experts are visible only
+    // to the main administrator, so they never leave this public endpoint.
+    let evals = store.getAllEvaluations().filter((e) => !e.isAdminOnly);
     if (teamId) {
       evals = evals.filter((e) => e.teamId === teamId);
     }
